@@ -99,8 +99,8 @@ homeassistant:
 
 1. `secrets.yaml.example` nach `secrets.yaml` kopieren und ausfüllen
    (WLAN-Zugangsdaten, API-Verschlüsselungskey).
-2. HA-Sensoren ggf. an deine eigenen Entity-IDs anpassen
-   (Suche nach `platform: homeassistant` in der YAML).
+2. Ort und HA-Entity-IDs im `substitutions:`-Block oben in der YAML
+   anpassen (falls abweichend von deinem Setup).
 3. Mit dem ESPHome Device Builder / `esphome run esphome-reterminal-e1002.yaml`
    flashen (min. ESPHome 2026.11.2 nötig).
 

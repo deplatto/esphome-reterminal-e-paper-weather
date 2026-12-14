@@ -4,6 +4,19 @@
 substitutions:
   device_name: reterminal-e1002
   friendly_name: "reTerminal_E1002"
+  location_name: "OBERHAUSEN"
+
+  # Home-Assistant-Entity-IDs. Für einen anderen Ort / andere Entitäten
+  # genügt es, nur diesen Block anzupassen (siehe README, Abschnitt
+  # "Home Assistant einrichten").
+  entity_weather: "weather.open_meteo_advanced_weather"
+  entity_temp_current: "sensor.open_meteo_advanced_temperature_current"
+  entity_temp_max: "sensor.open_meteo_advanced_temperature_max_daily"
+  entity_temp_min: "sensor.open_meteo_advanced_temperature_min_daily"
+  entity_precip_sum: "sensor.reterminal_niederschlagssumme_12h"
+  entity_precip_prob: "sensor.reterminal_niederschlagswahrscheinlichkeit_max_12h"
+  entity_precip_bars: "sensor.reterminal_niederschlagswahrscheinlichkeit_balken"
+  entity_umbrella: "sensor.reterminal_regenschirm_noetig"
 
 esphome:
   name: ${device_name}
@@ -510,35 +523,35 @@ sensor:
       id: hum_sensor
     update_interval: 60s
   - platform: homeassistant
-    entity_id: sensor.open_meteo_advanced_temperature_current
+    entity_id: ${entity_temp_current}
     id: ha_temp_current
     internal: true
     on_value:
       then:
         - script.execute: debounce_trigger
   - platform: homeassistant
-    entity_id: sensor.open_meteo_advanced_temperature_max_daily
+    entity_id: ${entity_temp_max}
     id: ha_temp_max
     internal: true
     on_value:
       then:
         - script.execute: debounce_trigger
   - platform: homeassistant
-    entity_id: sensor.open_meteo_advanced_temperature_min_daily
+    entity_id: ${entity_temp_min}
     id: ha_temp_min
     internal: true
     on_value:
       then:
         - script.execute: debounce_trigger
   - platform: homeassistant
-    entity_id: sensor.reterminal_niederschlagssumme_12h
+    entity_id: ${entity_precip_sum}
     id: ha_precip_sum
     internal: true
     on_value:
       then:
         - script.execute: debounce_trigger
   - platform: homeassistant
-    entity_id: sensor.reterminal_niederschlagswahrscheinlichkeit_max_12h
+    entity_id: ${entity_precip_prob}
     id: ha_precip_prob
     internal: true
     on_value:
@@ -548,7 +561,7 @@ sensor:
     # Attribut derselben HA-Entität wie ha_precip_bars -- beide stammen aus
     # demselben HA-Trigger, kommen in ESPHome aber über getrennte
     # Abonnements an (keine Garantie für gleichzeitige Zustellung).
-    entity_id: sensor.reterminal_niederschlagswahrscheinlichkeit_balken
+    entity_id: ${entity_precip_bars}
     attribute: start_hour
     id: ha_precip_start_hour
     internal: true
@@ -558,21 +571,21 @@ sensor:
 
 text_sensor:
   - platform: homeassistant
-    entity_id: weather.open_meteo_advanced_weather
+    entity_id: ${entity_weather}
     id: ha_condition
     internal: true
     on_value:
       then:
         - script.execute: debounce_trigger
   - platform: homeassistant
-    entity_id: sensor.reterminal_regenschirm_noetig
+    entity_id: ${entity_umbrella}
     id: ha_umbrella_needed
     internal: true
     on_value:
       then:
         - script.execute: debounce_trigger
   - platform: homeassistant
-    entity_id: sensor.reterminal_niederschlagswahrscheinlichkeit_balken
+    entity_id: ${entity_precip_bars}
     id: ha_precip_bars
     internal: true
     on_value:
@@ -1141,7 +1154,7 @@ display:
 
       it.printf(30, 22, id(font_label), BLACK, "%s", wochentage[wd]);
       it.printf(30, 40, id(font_date), BLACK, "%02d. %s", id(snapshot_day), monate[mo]);
-      it.printf(770, 22, id(font_label), BLACK, TextAlign::TOP_RIGHT, "OBERHAUSEN");
+      it.printf(770, 22, id(font_label), BLACK, TextAlign::TOP_RIGHT, "${location_name}");
 
       rounded_rect_outline(30, 105, 450, 204, 16, 2, BLACK);
       it.printf(46, 121, id(font_label), BLACK, "WETTER HEUTE");
