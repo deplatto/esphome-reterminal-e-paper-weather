@@ -1,5 +1,8 @@
-# reTerminal E1002 — ESPHome-Wetter-Dashboard auf Basis der Seeed-
-# Firmware-Hub-Vollausstattung. Ziel-/Mindestversion: ESPHome 2026.11.2.
+# reTerminal E1002 — ESPHome-Wetter-Dashboard. Enthält zusätzlich zur
+# eigentlichen Dashboard-Funktion die komplette Hardware-Peripherie des
+# Boards (SD-Karte, Mikrofon, Buzzer), bewusst konfiguriert aber aktuell
+# ungenutzt -- siehe Kommentare bei den jeweiligen Komponenten weiter
+# unten. Ziel-/Mindestversion: ESPHome 2026.11.2.
 
 substitutions:
   device_name: reterminal-e1002
@@ -336,7 +339,10 @@ output:
     id: bsp_led
     inverted: true
 
-  # SD-Karte Stromversorgung schalten
+  # SD-Karte Stromversorgung schalten.
+  # BEWUSST KONFIGURIERT, AKTUELL UNGENUTZT: Das Dashboard liest/schreibt
+  # keine SD-Karte. Bleibt als Grundlage für spätere Erweiterungen (z.B.
+  # lokales Logging) erhalten, statt den Code zu entfernen.
   - platform: gpio
     pin: GPIO16
     id: bsp_sd_enable
@@ -346,14 +352,18 @@ output:
     pin: GPIO21
     id: bsp_battery_enable
 
-  # Buzzer-PWM-Ausgang ('ledc' ist die ESP32-Hardware-PWM)
+  # Buzzer-PWM-Ausgang ('ledc' ist die ESP32-Hardware-PWM).
+  # BEWUSST KONFIGURIERT, AKTUELL UNGENUTZT: Das Dashboard piept nicht
+  # (bewusste Entscheidung, siehe on_boot-Kommentar zum LED-Selbsttest).
   - platform: ledc
     pin: GPIO45
     id: buzzer_pwm
     frequency: 1000Hz
 
   # Mikrofon-Stromversorgung (TPS22916 Load-Switch), muss vor der
-  # Aufnahme auf HIGH gesetzt werden
+  # Aufnahme auf HIGH gesetzt werden.
+  # BEWUSST KONFIGURIERT, AKTUELL UNGENUTZT: Kein Mikrofon-Feature im
+  # Dashboard. Bleibt erhalten für spätere Erweiterungen.
   - platform: gpio
     pin: GPIO38
     id: mic_power_enable
@@ -664,6 +674,7 @@ binary_sensor:
         - script.execute: refresh_cycle
 
   # SD-Kartenerkennung, LOW bei eingelegter Karte.
+  # BEWUSST KONFIGURIERT, AKTUELL UNGENUTZT (siehe bsp_sd_enable oben).
   - platform: gpio
     pin:
       number: GPIO15
@@ -678,7 +689,8 @@ light:
     output: bsp_led
     id: onboard_led
 
-  # Buzzer als "Licht" eingebunden: Helligkeit = Lautstärke
+  # Buzzer als "Licht" eingebunden: Helligkeit = Lautstärke.
+  # BEWUSST KONFIGURIERT, AKTUELL UNGENUTZT (siehe buzzer_pwm oben).
   - platform: monochromatic
     output: buzzer_pwm
     name: "Buzzer"
