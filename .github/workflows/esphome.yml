@@ -5,11 +5,13 @@ on:
     paths:
       - "esphome-reterminal-e1002.yaml"
       - "secrets.yaml.example"
+      - "images_optimized/**"
       - ".github/workflows/esphome.yml"
   pull_request:
     paths:
       - "esphome-reterminal-e1002.yaml"
       - "secrets.yaml.example"
+      - "images_optimized/**"
       - ".github/workflows/esphome.yml"
 
 jobs:
@@ -18,12 +20,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: secrets.yaml aus Vorlage bereitstellen
-        run: cp secrets.yaml.example secrets.yaml
+      # secrets.yaml.example ist nur eine lesbare Vorlage für Menschen
+      # (Platzhaltertexte, kein gültiger Base64-Key) -- für CI schreiben wir
+      # eine eigene Dummy-secrets.yaml mit einem echten, aber bedeutungslosen
+      # 32-Byte-Key (einmalig per `openssl rand -base64 32` erzeugt).
+      - name: Dummy secrets.yaml für CI schreiben
+        run: |
+          cat > secrets.yaml << 'EOF'
+          wifi_ssid: "ci-dummy-ssid"
+          wifi_password: "ci-dummy-password"
+          wifi_ap_password: "ci-dummy-ap-pw"
+          api_encryption_key: "jUNR6KXlwuyOpTewDNn7Rv0aIG+QZpFa/8QriVf1PSU="
+          EOF
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: PlatformIO/ESPHome-Build-Cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.esphome
+          key: esphome-build-${{ runner.os }}-2026.11.2-${{ hashFiles('esphome-reterminal-e1002.yaml') }}
+          restore-keys: |
+            esphome-build-${{ runner.os }}-2026.11.2-
 
       # Version gepinnt auf esphome-reterminal-e1002.yaml's min_version.
       - name: ESPHome installieren
