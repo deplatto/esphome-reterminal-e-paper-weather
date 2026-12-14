@@ -114,10 +114,14 @@ und den "Stand"-Zeitstempel):
 Mit Deep Sleep (90 s wach, 15 min Schlaf tagsüber, 60 min nachts
 zwischen 23 und 6 Uhr -- per Substitutions anpassbar) hält das Gerät
 voraussichtlich mehrere Wochen bis Monate auf einem Akku durch,
-abhängig von Akkugröße und WLAN-Signalqualität.
+abhängig von WLAN-Signalqualität und Redraw-Häufigkeit.
 
-- Verbaute Akkugröße: `<TODO: mAh, Oliver ergänzt>`
-- Gemessene Laufzeit: `<TODO: Oliver ergänzt nach Praxistest>`
+- Akku: fest verbaut, nicht frei wählbar -- der von Seeed verbaute
+  **2000 mAh**-Akku ([Seeed-Produktseite](https://www.seeedstudio.com/reTerminal-E1002-p-6552.html),
+  [Getting-Started-Guide](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/)).
+  Seeed selbst gibt damit "bis zu 3 Monate" pro Ladung an -- das bezieht
+  sich auf Seeeds eigene Firmware/Nutzung, nicht auf dieses Dashboard.
+- Gemessene Laufzeit mit dieser Firmware: `<TODO: Oliver ergänzt nach Praxistest>`
 
 ## Projektstruktur
 
