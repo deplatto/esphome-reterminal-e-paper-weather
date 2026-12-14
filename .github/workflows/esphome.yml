@@ -18,7 +18,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # secrets.yaml.example ist nur eine lesbare Vorlage für Menschen
       # (Platzhaltertexte, kein gültiger Base64-Key) -- für CI schreiben wir
