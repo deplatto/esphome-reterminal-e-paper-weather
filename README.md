@@ -121,7 +121,6 @@ abhängig von WLAN-Signalqualität und Redraw-Häufigkeit.
   [Getting-Started-Guide](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/)).
   Seeed selbst gibt damit "bis zu 3 Monate" pro Ladung an -- das bezieht
   sich auf Seeeds eigene Firmware/Nutzung, nicht auf dieses Dashboard.
-- Gemessene Laufzeit mit dieser Firmware: `<TODO: Oliver ergänzt nach Praxistest>`
 
 ## Projektstruktur
 
