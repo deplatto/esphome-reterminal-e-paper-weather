@@ -38,15 +38,22 @@ template:
           type: hourly
         response_variable: hourly_fc
     sensor:
-      # CSV mit genau 12 Ganzzahlen (0-100): Niederschlagswahrscheinlichkeit
-      # je Stunde für die nächsten 12 Stunden. Das Attribut start_hour
-      # (0-23) ist die Stunde des ersten Balkens.
+      # Gemeinsame Verfuegbarkeits-Bedingung fuer alle vier Sensoren unten:
+      # wird "unavailable" statt eines Jinja-Fehlers/falscher Werte, wenn
+      # die Antwort fehlt oder die Vorhersage leer ist (z.B. Integration
+      # kurzzeitig nicht erreichbar).
       - name: "reTerminal Niederschlagswahrscheinlichkeit Balken"
         unique_id: reterminal_niederschlag_balken
+        availability: >-
+          {{ hourly_fc is defined and 'weather.open_meteo_advanced_weather' in hourly_fc
+             and (hourly_fc['weather.open_meteo_advanced_weather'].forecast | default([]) | length) > 0 }}
         attributes:
+          # as_local(): die Forecast-datetime ist laut HA-Spezifikation
+          # immer UTC (RFC 3339) -- ohne Konvertierung waere start_hour
+          # die UTC-Stunde statt der tatsaechlichen Ortszeit.
           start_hour: >-
             {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
-            {{ as_datetime(fc[0].datetime).hour }}
+            {{ as_local(as_datetime(fc[0].datetime)).hour }}
         # Immer genau 12 Werte: liefert Open-Meteo (z.B. am Ende der
         # verfuegbaren Vorhersage) weniger als 12 Stunden, wird mit
         # Nullen aufgefuellt -- das ESPHome-Display verlangt exakt 12
@@ -59,12 +66,18 @@ template:
       - name: "reTerminal Niederschlagssumme 12h"
         unique_id: reterminal_niederschlag_summe_12h
         unit_of_measurement: "mm"
+        availability: >-
+          {{ hourly_fc is defined and 'weather.open_meteo_advanced_weather' in hourly_fc
+             and (hourly_fc['weather.open_meteo_advanced_weather'].forecast | default([]) | length) > 0 }}
         state: >-
           {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
           {{ fc[:12] | map(attribute='precipitation') | map('float', 0) | sum | round(1) }}
       - name: "reTerminal Niederschlagswahrscheinlichkeit Max 12h"
         unique_id: reterminal_niederschlag_max_12h
         unit_of_measurement: "%"
+        availability: >-
+          {{ hourly_fc is defined and 'weather.open_meteo_advanced_weather' in hourly_fc
+             and (hourly_fc['weather.open_meteo_advanced_weather'].forecast | default([]) | length) > 0 }}
         state: >-
           {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
           {{ fc[:12] | map(attribute='precipitation_probability') | map('int', 0) | max }}
@@ -72,6 +85,9 @@ template:
       # nächsten 12 Stunden, sonst "nein".
       - name: "reTerminal Regenschirm noetig"
         unique_id: reterminal_regenschirm_noetig
+        availability: >-
+          {{ hourly_fc is defined and 'weather.open_meteo_advanced_weather' in hourly_fc
+             and (hourly_fc['weather.open_meteo_advanced_weather'].forecast | default([]) | length) > 0 }}
         state: >-
           {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
           {{ 'ja' if (fc[:12] | map(attribute='precipitation_probability') | map('int', 0) | max) > 30 else 'nein' }}
