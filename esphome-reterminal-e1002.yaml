@@ -21,6 +21,9 @@ substitutions:
   entity_precip_bars: "sensor.reterminal_niederschlagswahrscheinlichkeit_balken"
   entity_umbrella: "sensor.reterminal_regenschirm_noetig"
 
+  # Schwelle (Prozent), ab der die Akkuanzeige auf dem Display rot wird.
+  battery_warn_pct: "15"
+
 esphome:
   name: ${device_name}
   friendly_name: ${friendly_name}
@@ -201,6 +204,12 @@ globals:
     type: uint32_t
     restore_value: false
     initial_value: "0"
+  - id: snapshot_battery_pct
+    # Akkuprozent, in 10er-Schritten gerundet (Teil des Snapshots/Hash,
+    # damit nicht jede kleine Schwankung einen Redraw ausloest).
+    type: int
+    restore_value: false
+    initial_value: "0"
   - id: precip_bar_values
     # Die 12 validierten Niederschlagswahrscheinlichkeits-Werte (0-100),
     # vom run_refresh_job aus staged_bars übernommen.
@@ -262,6 +271,10 @@ globals:
     initial_value: '{0,0,0,0,0,0,0,0,0,0,0,0}'
   - id: staged_hash
     type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: staged_battery_pct
+    type: int
     restore_value: false
     initial_value: "0"
   - id: loop_fallback
@@ -815,6 +828,7 @@ script:
                         id(snapshot_day) = id(staged_day);
                         id(snapshot_weekday) = id(staged_weekday);
                         id(snapshot_hash) = id(staged_hash);
+                        id(snapshot_battery_pct) = id(staged_battery_pct);
                         id(precip_bar_values) = id(staged_bars);
                       }
                   - script.execute: sync_sleep_lock
@@ -1004,7 +1018,13 @@ script:
             int temp_current_i = (int) roundf(id(ha_temp_current).state);
             int temp_max_i = (int) roundf(id(ha_temp_max).state);
             int temp_min_i = (int) roundf(id(ha_temp_min).state);
-            snprintf(buf, sizeof(buf), "%04d-%02d-%02d|%s|%d|%d|%d|%d|%.1f|%.0f|%s|%d|%s|rev3",
+            // Akkuprozent in 10er-Schritten gerundet, damit kleine
+            // Messschwankungen keinen Redraw ausloesen.
+            int batt_raw = (int) roundf(id(battery_level).state);
+            int batt10 = ((batt_raw + 5) / 10) * 10;
+            if (batt10 < 0) batt10 = 0;
+            if (batt10 > 100) batt10 = 100;
+            snprintf(buf, sizeof(buf), "%04d-%02d-%02d|%s|%d|%d|%d|%d|%.1f|%.0f|%s|%d|%s|%d|rev4",
                       t.year, t.month, t.day_of_month,
                       id(ha_condition).state.c_str(),
                       (int) partlycloudy_rainy,
@@ -1015,7 +1035,8 @@ script:
                       roundf(id(ha_precip_prob).state),
                       id(ha_umbrella_needed).state.c_str(),
                       (int) raw_start_hour,
-                      bars_buf);
+                      bars_buf,
+                      batt10);
             std::string snapshot(buf);
 
             uint32_t hash = 2166136261u;
@@ -1045,6 +1066,7 @@ script:
               id(staged_day) = t.day_of_month;
               id(staged_weekday) = t.day_of_week;
               id(staged_bars) = parsed_bars;
+              id(staged_battery_pct) = batt10;
               id(staged_hash) = hash;
             } else {
               ESP_LOGD("dashboard", "Keine Aenderung seit letztem erfolgreichen Refresh.");
@@ -1188,6 +1210,30 @@ display:
       it.printf(30, 22, id(font_label), BLACK, "%s", wochentage[wd]);
       it.printf(30, 40, id(font_date), BLACK, "%02d. %s", id(snapshot_day), monate[mo]);
       it.printf(770, 22, id(font_label), BLACK, TextAlign::TOP_RIGHT, "${location_name}");
+
+      // Akkuanzeige unter dem Ortsnamen: kleines Symbol + Prozent, rot
+      // unter battery_warn_pct. Wert kommt in 10er-Schritten gerundet aus
+      // dem Snapshot (siehe refresh_cycle), damit kleine Messschwankungen
+      // keinen Redraw ausloesen.
+      {
+        int batt_pct = id(snapshot_battery_pct);
+        if (batt_pct < 0) batt_pct = 0;
+        if (batt_pct > 100) batt_pct = 100;
+        Color batt_color = (batt_pct < ${battery_warn_pct}) ? RED : BLACK;
+
+        const int batt_w = 28, batt_h = 14, batt_nub = 3;
+        const int batt_x = 770 - batt_w - batt_nub;
+        const int batt_y = 40;
+        it.rectangle(batt_x, batt_y, batt_w, batt_h, batt_color);
+        it.filled_rectangle(batt_x + batt_w, batt_y + batt_h / 2 - 3, batt_nub, 6, batt_color);
+        int fill_w = (batt_w - 6) * batt_pct / 100;
+        if (fill_w > 0) {
+          it.filled_rectangle(batt_x + 3, batt_y + 3, fill_w, batt_h - 6, batt_color);
+        }
+        char batt_buf[8];
+        snprintf(batt_buf, sizeof(batt_buf), "%d%%", batt_pct);
+        it.printf(batt_x - 6, batt_y - 1, id(font_small), batt_color, TextAlign::TOP_RIGHT, "%s", batt_buf);
+      }
 
       rounded_rect_outline(30, 105, 450, 204, 16, 2, BLACK);
       it.printf(46, 121, id(font_label), BLACK, "WETTER HEUTE");
