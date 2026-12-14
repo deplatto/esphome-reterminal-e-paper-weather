@@ -1,0 +1,76 @@
+# reterminal_weather.yaml — Home-Assistant-Package für das
+# reTerminal-E1002-Wetter-Dashboard.
+#
+# Erzeugt die 5 Sensoren, die esphome-reterminal-e1002.yaml per
+# `platform: homeassistant` erwartet. Bestehende, produktiv genutzte
+# Definition von Oliver — unverändert übernommen (Trigger: alle 30 Minuten,
+# bei HA-Start, und bei einem manuellen Event für einen Sofort-Refresh).
+#
+# Einbinden über `packages:` in der configuration.yaml:
+#
+#   homeassistant_packages:
+#     reterminal_weather: !include homeassistant/reterminal_weather.yaml
+#
+# Voraussetzung: die Open-Meteo-Advanced-Integration (siehe README,
+# Abschnitt "Home Assistant einrichten") liefert die Entity
+# weather.open_meteo_advanced_weather mit stündlicher Vorhersage
+# (weather.get_forecasts, type: hourly).
+
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/30"
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: reterminal_force_weather_refresh
+    actions:
+      - action: weather.get_forecasts
+        target:
+          entity_id: weather.open_meteo_advanced_weather
+        data:
+          type: hourly
+        response_variable: hourly_fc
+    sensor:
+      # CSV mit genau 12 Ganzzahlen (0-100): Niederschlagswahrscheinlichkeit
+      # je Stunde für die nächsten 12 Stunden. Das Attribut start_hour
+      # (0-23) ist die Stunde des ersten Balkens.
+      - name: "reTerminal Niederschlagswahrscheinlichkeit Balken"
+        unique_id: reterminal_niederschlag_balken
+        attributes:
+          start_hour: >-
+            {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
+            {{ as_datetime(fc[0].datetime).hour }}
+        # Immer genau 12 Werte: liefert Open-Meteo (z.B. am Ende der
+        # verfuegbaren Vorhersage) weniger als 12 Stunden, wird mit
+        # Nullen aufgefuellt -- das ESPHome-Display verlangt exakt 12
+        # kommaseparierte Werte (siehe tokens.size() != 12 Validierung).
+        state: >-
+          {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
+          {% set probs = fc[:12] | map(attribute='precipitation_probability') | map('int', 0) | list %}
+          {% set padded = probs + [0] * (12 - probs | length) %}
+          {{ padded | map('string') | join(',') }}
+      - name: "reTerminal Niederschlagssumme 12h"
+        unique_id: reterminal_niederschlag_summe_12h
+        unit_of_measurement: "mm"
+        state: >-
+          {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
+          {{ fc[:12] | map(attribute='precipitation') | map('float', 0) | sum | round(1) }}
+      - name: "reTerminal Niederschlagswahrscheinlichkeit Max 12h"
+        unique_id: reterminal_niederschlag_max_12h
+        unit_of_measurement: "%"
+        state: >-
+          {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
+          {{ fc[:12] | map(attribute='precipitation_probability') | map('int', 0) | max }}
+      # "ja" ab Niederschlagswahrscheinlichkeit > 30 % innerhalb der
+      # nächsten 12 Stunden, sonst "nein".
+      - name: "reTerminal Regenschirm noetig"
+        unique_id: reterminal_regenschirm_noetig
+        state: >-
+          {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
+          {{ 'ja' if (fc[:12] | map(attribute='precipitation_probability') | map('int', 0) | max) > 30 else 'nein' }}
+      - name: "reTerminal Niederschlag Startstunde"
+        unique_id: reterminal_niederschlag_startstunde
+        state: >-
+          {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
+          {{ as_datetime(fc[0].datetime).hour }}
