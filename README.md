@@ -11,13 +11,15 @@ outages by keeping the last valid image on screen. Copy
 (see below), flash with ESPHome ≥ 2026.11.2. German comments throughout
 the YAML; this README is German below this section.
 
+<!-- docs/screenshot.jpg: Platzhalter, Bild folgt (siehe "Offen bei Oliver").
 ![Foto des reTerminal E1002 im Betrieb](docs/screenshot.jpg)
-<!-- TODO (Oliver): docs/screenshot.jpg hinzufügen -->
+-->
 
 ESPHome-Konfiguration für das [Seeed Studio reTerminal E1002](https://wiki.seeedstudio.com/reTerminal_E_Series_Introduction/)
 (ESP32-S3, Farb-ePaper-Display). Zeigt ein kompaktes Wetter-Dashboard auf
 Basis von Home-Assistant-Sensoren (Open-Meteo) an und läuft dank Deep Sleep
-monatelang auf einem Akku.
+voraussichtlich mehrere Wochen bis Monate auf einem Akku (siehe
+"Akkulaufzeit" unten -- bisher ohne Messwerte).
 
 ## Funktionen
 
@@ -104,9 +106,9 @@ homeassistant:
 
 ## Akkulaufzeit
 
-Mit Deep Sleep (90 s wach, 15 min Schlaf) und zusätzlichem Nachtmodus
-(siehe P2.7) hält das Gerät voraussichtlich mehrere Wochen bis Monate
-auf einem Akku durch, abhängig von Akkugröße und WLAN-Signalqualität.
+Mit Deep Sleep (90 s wach, 15 min Schlaf) hält das Gerät voraussichtlich
+mehrere Wochen bis Monate auf einem Akku durch, abhängig von Akkugröße
+und WLAN-Signalqualität.
 
 - Verbaute Akkugröße: `<TODO: mAh, Oliver ergänzt>`
 - Gemessene Laufzeit: `<TODO: Oliver ergänzt nach Praxistest>`
