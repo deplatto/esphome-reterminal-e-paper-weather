@@ -1,5 +1,19 @@
 # ESPHome Weather Dashboard — Seeed reTerminal E1002 (e-Paper)
 
+## Quick Start
+
+ESPHome configuration for a battery-powered weather dashboard on the
+[Seeed Studio reTerminal E1002](https://wiki.seeedstudio.com/reTerminal_E_Series_Introduction/)
+(ESP32-S3 color e-paper). Pulls forecast data (Open-Meteo) from Home
+Assistant, sleeps most of the time (deep sleep), survives Wi-Fi/HA
+outages by keeping the last valid image on screen. Copy
+`secrets.yaml.example` → `secrets.yaml`, set up the Home Assistant side
+(see below), flash with ESPHome ≥ 2026.11.2. German comments throughout
+the YAML; this README is German below this section.
+
+![Foto des reTerminal E1002 im Betrieb](docs/screenshot.jpg)
+<!-- TODO (Oliver): docs/screenshot.jpg hinzufügen -->
+
 ESPHome-Konfiguration für das [Seeed Studio reTerminal E1002](https://wiki.seeedstudio.com/reTerminal_E_Series_Introduction/)
 (ESP32-S3, Farb-ePaper-Display). Zeigt ein kompaktes Wetter-Dashboard auf
 Basis von Home-Assistant-Sensoren (Open-Meteo) an und läuft dank Deep Sleep
@@ -73,12 +87,31 @@ homeassistant_packages:
 3. Mit dem ESPHome Device Builder / `esphome run esphome-reterminal-e1002.yaml`
    flashen (min. ESPHome 2026.11.2 nötig).
 
+## Akkulaufzeit
+
+Mit Deep Sleep (90 s wach, 15 min Schlaf) und zusätzlichem Nachtmodus
+(siehe P2.7) hält das Gerät voraussichtlich mehrere Wochen bis Monate
+auf einem Akku durch, abhängig von Akkugröße und WLAN-Signalqualität.
+
+- Verbaute Akkugröße: `<TODO: mAh, Oliver ergänzt>`
+- Gemessene Laufzeit: `<TODO: Oliver ergänzt nach Praxistest>`
+
+## Projektstruktur
+
 ```
 .
 ├── esphome-reterminal-e1002.yaml   # Haupt-Konfiguration
 ├── secrets.yaml.example            # Vorlage für secrets.yaml
-├── images/                         # Original-Wettericons
-└── images_optimized/               # Komprimierte Icons (von der YAML genutzt)
+├── homeassistant/
+│   └── reterminal_weather.yaml     # HA-Package: reterminal_*-Sensoren
+├── images/                         # Original-Wettericons (KI-generiert)
+│   └── LICENSE
+├── images_optimized/               # Komprimierte Icons (von der YAML genutzt)
+├── tools/
+│   └── optimize_icons.py           # Icon-Pipeline (images/ -> images_optimized/)
+├── docs/
+│   └── screenshot.jpg              # Foto/Screenshot (Platzhalter)
+└── .github/workflows/esphome.yml   # CI: esphome config + compile
 ```
 
 ## Icons
