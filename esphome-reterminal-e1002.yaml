@@ -1316,6 +1316,10 @@ ota:
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
+  # Verbindet beim naechsten Wakeup direkt mit dem zuletzt erfolgreichen AP
+  # (BSSID+Kanal aus dem Flash) statt alle sichtbaren APs mit dieser SSID
+  # zu scannen -- kuerzeres Wachfenster, relevant bei kurzem run_duration.
+  fast_connect: true
   ap:
     ssid: "reTerminal-E1002"
     password: !secret wifi_ap_password
