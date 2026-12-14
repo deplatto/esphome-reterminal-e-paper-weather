@@ -1,8 +1,6 @@
 # ESPHome Weather Dashboard — Seeed reTerminal E1002 (e-Paper)
 
-<!-- docs/screenshot.jpg: Platzhalter, Bild folgt (siehe "Offen bei Oliver").
-![Foto des reTerminal E1002 im Betrieb](docs/screenshot.jpg)
--->
+![Dashboard im Dezember](docs/screenshot-dezember.webp)
 
 ESPHome-Konfiguration für das [Seeed Studio reTerminal E1002](https://wiki.seeedstudio.com/reTerminal_E_Series_Introduction/)
 (ESP32-S3, Farb-ePaper-Display). Zeigt ein kompaktes Wetter-Dashboard auf
@@ -100,6 +98,17 @@ homeassistant:
 3. Mit dem ESPHome Device Builder / `esphome run esphome-reterminal-e1002.yaml`
    flashen (min. ESPHome 2026.11.2 nötig).
 
+## Galerie
+
+Renderings des Dashboards mit unterschiedlichen Wetterlagen, Jahreszeiten
+und Akkuständen (zeigt u.a. die rote Akku-Warnung unter `battery_warn_pct`
+und den "Stand"-Zeitstempel):
+
+| | |
+|---|---|
+| ![Dezember, leichter Regen](docs/screenshot-dezember.webp) | ![Juni, sonnig](docs/screenshot-juni.webp) |
+| ![Januar, Schnee, Akku niedrig](docs/screenshot-januar.webp) | ![Oktober, Schauer](docs/screenshot-oktober.webp) |
+
 ## Akkulaufzeit
 
 Mit Deep Sleep (90 s wach, 15 min Schlaf tagsüber, 60 min nachts
@@ -124,8 +133,12 @@ abhängig von Akkugröße und WLAN-Signalqualität.
 ├── tools/
 │   └── optimize_icons.py           # Icon-Pipeline (images/ -> images_optimized/)
 ├── docs/
-│   └── screenshot.jpg              # Foto/Screenshot (Platzhalter)
-└── .github/workflows/esphome.yml   # CI: esphome config + compile
+│   └── screenshot-*.webp           # Dashboard-Renderings (Galerie, siehe oben)
+└── .github/
+    ├── workflows/
+    │   ├── esphome.yml             # CI: esphome config + compile
+    │   └── ha-package.yml          # CI: HA-Package YAML/Jinja-Syntax
+    └── dependabot.yml
 ```
 
 ## Icons
