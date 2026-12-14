@@ -101,8 +101,9 @@ homeassistant:
 ## Galerie
 
 Renderings des Dashboards mit unterschiedlichen Wetterlagen, Jahreszeiten
-und Akkuständen (zeigt u.a. die rote Akku-Warnung unter `battery_warn_pct`
-und den "Stand"-Zeitstempel):
+und Akkuständen (zeigt u. a. die rote Akku-Warnung unter `battery_warn_pct`
+und den "Stand"-Zeitstempel). Das sind Nachbauten der Display-Lambda, keine
+Fotos vom Gerät. Ein echtes Foto fehlt noch:
 
 | | |
 |---|---|
