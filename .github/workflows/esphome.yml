@@ -6,14 +6,12 @@ on:
       - "esphome-reterminal-e1002.yaml"
       - "secrets.yaml.example"
       - "images_optimized/**"
-      - "homeassistant/**"
       - ".github/workflows/esphome.yml"
   pull_request:
     paths:
       - "esphome-reterminal-e1002.yaml"
       - "secrets.yaml.example"
       - "images_optimized/**"
-      - "homeassistant/**"
       - ".github/workflows/esphome.yml"
 
 jobs:
@@ -61,7 +59,9 @@ jobs:
 
       # Firmware-Binary als Download verfuegbar machen (z.B. zum manuellen
       # Flashen ohne lokalen Build). 14 Tage Aufbewahrung reichen fuer den
-      # Zweck "letzten erfolgreichen Build nachschauen".
+      # Zweck "letzten erfolgreichen Build nachschauen". Pfade verifiziert
+      # (Build-Log + Artifacts-API, nicht nur geraten): ESPHome 2026.11.2
+      # baut hier intern immer ueber ESP-IDF, auch mit framework: arduino.
       - name: Firmware-Artefakt hochladen
         uses: actions/upload-artifact@v4
         with:
@@ -72,56 +72,3 @@ jobs:
             .esphome/build/reterminal-e1002/build/firmware.elf
           if-no-files-found: warn
           retention-days: 14
-
-  validate-ha-package:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: PyYAML + Jinja2 installieren
-        run: pip install pyyaml jinja2
-
-      # Keine echte Home-Assistant-Instanz in CI -- prueft nur, was ohne
-      # laufendes HA moeglich ist: YAML-Syntax plus Jinja2-Parsebarkeit
-      # jedes Templates (findet z.B. kaputte {% %}/{{ }}-Blöcke), nicht
-      # die Jinja-Laufzeitlogik selbst (fehlende Variablen etc.).
-      - name: HA-Package YAML + Jinja-Syntax pruefen
-        run: |
-          python3 - << 'EOF'
-          import sys
-          import yaml
-          from jinja2 import Environment
-
-          path = "homeassistant/reterminal_weather.yaml"
-          with open(path) as f:
-              data = yaml.safe_load(f)
-          print(f"{path}: YAML OK")
-
-          env = Environment()
-          errors = []
-
-          def check(obj, ctx):
-              if isinstance(obj, str) and "{{" in obj:
-                  try:
-                      env.parse(obj)
-                  except Exception as e:
-                      errors.append(f"{ctx}: {e}")
-              elif isinstance(obj, dict):
-                  for k, v in obj.items():
-                      check(v, f"{ctx}.{k}")
-              elif isinstance(obj, list):
-                  for i, v in enumerate(obj):
-                      check(v, f"{ctx}[{i}]")
-
-          check(data, path)
-          if errors:
-              print("Jinja-Syntaxfehler gefunden:")
-              for e in errors:
-                  print(f"  {e}")
-              sys.exit(1)
-          print(f"{path}: alle Jinja-Templates syntaktisch gueltig")
-          EOF

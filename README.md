@@ -28,6 +28,9 @@ voraussichtlich mehrere Wochen bis Monate auf einem Akku (siehe
   stehen (e-Paper hält sein Bild ohne Strom). Dauert der Ausfall länger
   als stale_hours (Default 3h), zeichnet das Gerät einmalig einen
   "Daten veraltet"-Hinweis auf das letzte bekannte Dashboard
+- WLAN mit `fast_connect: true` (verbindet direkt mit dem zuletzt
+  erfolgreichen Access Point statt alle sichtbaren APs zu scannen,
+  kürzeres Wachfenster bei kurzem run_duration)
 - Wartungsmodus per Taste: verhindert Deep Sleep, damit OTA-Updates
   zuverlässig funktionieren
 - Debounce/Snapshot-Logik, damit das Display nur bei tatsächlich
@@ -144,6 +147,21 @@ strukturell/visuell gleichwertig.
 pip install Pillow
 python3 tools/optimize_icons.py
 ```
+
+## CI
+
+Zwei GitHub-Actions-Workflows:
+
+- `.github/workflows/esphome.yml`: `esphome config` + `esphome compile` bei
+  Änderungen an der Haupt-YAML, `secrets.yaml.example` oder
+  `images_optimized/**`. Lädt die kompilierte Firmware
+  (`firmware.factory.bin`, `firmware.ota.bin`, `firmware.elf`) 14 Tage lang
+  als Artefakt hoch.
+- `.github/workflows/ha-package.yml`: YAML- und Jinja-Syntaxcheck des
+  HA-Packages bei Änderungen unter `homeassistant/**` (keine echte
+  Home-Assistant-Instanz verfügbar, prüft nur Syntax, nicht Laufzeitlogik).
+
+Dependabot hält die Actions-Versionen aktuell (`.github/dependabot.yml`).
 
 ## Hinweise
 
