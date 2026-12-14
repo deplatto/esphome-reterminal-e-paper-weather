@@ -1,7 +1,7 @@
 # reterminal_weather.yaml — Home-Assistant-Package für das
 # reTerminal-E1002-Wetter-Dashboard.
 #
-# Erzeugt die 5 Sensoren, die esphome-reterminal-e1002.yaml per
+# Erzeugt die 4 Sensoren, die esphome-reterminal-e1002.yaml per
 # `platform: homeassistant` erwartet. Bestehende, produktiv genutzte
 # Definition von Oliver — unverändert übernommen (Trigger: alle 30 Minuten,
 # bei HA-Start, und bei einem manuellen Event für einen Sofort-Refresh).
