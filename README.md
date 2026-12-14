@@ -81,6 +81,11 @@ homeassistant_packages:
 └── images_optimized/               # Komprimierte Icons (von der YAML genutzt)
 ```
 
+## Icons
+
+Die Wetter-Icons (`images/`, `images_optimized/`) sind KI-generiert
+(ChatGPT/DALL·E). Details und Nutzungshinweise: [`images/LICENSE`](images/LICENSE).
+
 ## Hinweise
 
 - `secrets.yaml` wird bewusst nicht mitgeliefert (siehe `.gitignore`).
