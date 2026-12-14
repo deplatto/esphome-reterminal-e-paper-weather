@@ -11,7 +11,7 @@ monatelang auf einem Akku.
   (12 h-Balkendiagramm) aus Home-Assistant-Sensoren (Open-Meteo-Integration)
 - Wetter-Icon passend zur HA-Wetterbedingung (17 Icons, `images_optimized/`
   als eingebettete, vorkomprimierte RGB565-Assets)
-- Datum/Uhrzeit über eine PCF8563-RTC (bleibt im Deep Sleep genau)
+- Datum über eine PCF8563-RTC (bleibt im Deep Sleep genau)
 - Lokale Temperatur/Luftfeuchtigkeit zusätzlich per Onboard-SHT4x-Sensor
 - Batteriestand per ADC mit Kalibrierkurve
 - Deep Sleep: 90 s wach (Refresh dauert 25–40 s bei Farb-ePaper),
@@ -27,13 +27,42 @@ monatelang auf einem Akku.
 ## Hardware
 
 - Seeed Studio reTerminal E1002 (ESP32-S3, Farb-ePaper)
-- Benötigte HA-Sensoren (Entity-IDs anpassen, falls abweichend):
-  - `sensor.open_meteo_advanced_temperature_current`
-  - `sensor.open_meteo_advanced_temperature_max_daily`
-  - `sensor.open_meteo_advanced_temperature_min_daily`
-  - `sensor.reterminal_niederschlagssumme_12h`
-  - `sensor.reterminal_niederschlagswahrscheinlichkeit_max_12h`
-  - (12h-Niederschlagsbalken-Attribut, siehe YAML-Kommentare)
+
+### Tastenbelegung
+
+| Taste | GPIO | Funktion |
+|---|---|---|
+| KEY0 (rechts, grün) | GPIO3 | Weckt das Gerät aus dem Deep Sleep (ext1-Wakeup) |
+| KEY1 (Mitte) | GPIO4 | Wartungsmodus umschalten (sperrt Deep Sleep für sichere OTA-Updates) |
+| KEY2 (links) | GPIO5 | aktuell nur geloggt, keine Aktion |
+
+## Home Assistant einrichten
+
+Die YAML erwartet 9 Entitäten. 4 stammen direkt aus der
+[Open-Meteo-Advanced-Integration](https://github.com/m-l/ha-open-meteo-advanced)
+(über HACS installierbar: Repository hinzufügen, Kategorie „Integration“,
+danach als config-flow-Integration mit Koordinaten/Modell einrichten).
+Die übrigen 5 `reterminal_*`-Sensoren erzeugt das mitgelieferte Package
+`homeassistant/reterminal_weather.yaml`.
+
+| Entity | Quelle | Typ / Format |
+|---|---|---|
+| `weather.open_meteo_advanced_weather` | Open-Meteo Advanced | `weather`-Entity, liefert die stündliche Vorhersage für das Package |
+| `sensor.open_meteo_advanced_temperature_current` | Open-Meteo Advanced | float, °C |
+| `sensor.open_meteo_advanced_temperature_max_daily` | Open-Meteo Advanced | float, °C |
+| `sensor.open_meteo_advanced_temperature_min_daily` | Open-Meteo Advanced | float, °C |
+| `sensor.reterminal_niederschlagssumme_12h` | Package | float, mm |
+| `sensor.reterminal_niederschlagswahrscheinlichkeit_max_12h` | Package | float, % |
+| `sensor.reterminal_niederschlagswahrscheinlichkeit_balken` | Package | State: CSV mit genau 12 Ganzzahlen 0–100 (z. B. `"0,5,10,..."`), mit Nullen aufgefüllt falls die Vorhersage kürzer ist. Attribut `start_hour`: Ganzzahl 0–23 |
+| `sensor.reterminal_regenschirm_noetig` | Package | State exakt `"ja"` oder `"nein"` (Schwelle: max. Niederschlagswahrscheinlichkeit > 30 % in den nächsten 12 h) |
+| `sensor.reterminal_niederschlag_startstunde` | Package | int, 0–23 |
+
+Einbindung des Packages in `configuration.yaml`:
+
+```yaml
+homeassistant_packages:
+  reterminal_weather: !include homeassistant/reterminal_weather.yaml
+```
 
 ## Setup
 
