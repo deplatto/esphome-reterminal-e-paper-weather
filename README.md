@@ -5,8 +5,8 @@
 ESPHome-Konfiguration für das [Seeed Studio reTerminal E1002](https://wiki.seeedstudio.com/reTerminal_E_Series_Introduction/)
 (ESP32-S3, Farb-ePaper-Display). Zeigt ein kompaktes Wetter-Dashboard auf
 Basis von Home-Assistant-Sensoren (Open-Meteo) an und läuft dank Deep Sleep
-voraussichtlich mehrere Wochen bis Monate auf einem Akku (siehe
-"Akkulaufzeit" unten -- bisher ohne Messwerte).
+voraussichtlich mehrere Wochen bis Monate auf einem Akku. Messwerte dazu
+stehen noch aus, siehe Abschnitt "Akkulaufzeit".
 
 ## Funktionen
 
@@ -22,13 +22,13 @@ voraussichtlich mehrere Wochen bis Monate auf einem Akku (siehe
   15 min Schlaf tagsüber / 60 min nachts; KEY0 weckt das Gerät jederzeit
   manuell und erzwingt einen Redraw, KEY2 löst einen manuellen Redraw aus
 - Fallback-/Fehleranzeige, wenn nach 20 s kein vollständiger HA-Datensatz
-  eintrifft — sonst bleibt bei WLAN-/HA-Ausfall einfach das letzte Bild
+  eintrifft. Sonst bleibt bei WLAN-/HA-Ausfall einfach das letzte Bild
   stehen (e-Paper hält sein Bild ohne Strom). Dauert der Ausfall länger
   als stale_hours (Default 3h), zeichnet das Gerät einmalig einen
   "Daten veraltet"-Hinweis auf das letzte bekannte Dashboard
-- WLAN mit `fast_connect: true` (verbindet direkt mit dem zuletzt
+- WLAN mit `fast_connect: true`: verbindet direkt mit dem zuletzt
   erfolgreichen Access Point statt alle sichtbaren APs zu scannen,
-  kürzeres Wachfenster bei kurzem run_duration)
+  dadurch ein kürzeres Wachfenster bei kurzem run_duration
 - Wartungsmodus per Taste: verhindert Deep Sleep, damit OTA-Updates
   zuverlässig funktionieren
 - Debounce/Snapshot-Logik, damit das Display nur bei tatsächlich
@@ -112,15 +112,15 @@ und den "Stand"-Zeitstempel):
 ## Akkulaufzeit
 
 Mit Deep Sleep (90 s wach, 15 min Schlaf tagsüber, 60 min nachts
-zwischen 23 und 6 Uhr -- per Substitutions anpassbar) hält das Gerät
+zwischen 23 und 6 Uhr, per Substitutions anpassbar) hält das Gerät
 voraussichtlich mehrere Wochen bis Monate auf einem Akku durch,
 abhängig von WLAN-Signalqualität und Redraw-Häufigkeit.
 
-- Akku: fest verbaut, nicht frei wählbar -- der von Seeed verbaute
-  **2000 mAh**-Akku ([Seeed-Produktseite](https://www.seeedstudio.com/reTerminal-E1002-p-6552.html),
+- Akku: fest verbaut, nicht frei wählbar. Verbaut ist der von Seeed
+  gelieferte 2000-mAh-Akku ([Seeed-Produktseite](https://www.seeedstudio.com/reTerminal-E1002-p-6552.html),
   [Getting-Started-Guide](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/)).
-  Seeed selbst gibt damit "bis zu 3 Monate" pro Ladung an -- das bezieht
-  sich auf Seeeds eigene Firmware/Nutzung, nicht auf dieses Dashboard.
+  Seeed selbst gibt damit "bis zu 3 Monate" pro Ladung an. Das gilt für
+  Seeeds eigene Firmware, nicht für dieses Dashboard.
 
 ## Projektstruktur
 
@@ -154,10 +154,10 @@ und vom Repo-Inhaber unter CC0 1.0 freigegeben: [`images/LICENSE`](images/LICENS
 `tools/optimize_icons.py` erzeugt `images_optimized/*.png` aus den
 Originalen in `images/` (Downscale auf 150x150 + Palette-Quantisierung
 mit erhaltener Transparenz). ESPHome wandelt den Alphakanal beim
-Kompilieren selbst ins RGB565-Chroma-Key-Format um — das Skript spart
-nur Checkout-/Build-Zeit durch kleinere Dateien (hier: ~3,9 MB → ~48 KB).
-Ergebnis ist nicht byte-identisch mit den bisherigen Dateien, aber
-strukturell/visuell gleichwertig.
+Kompilieren selbst ins RGB565-Chroma-Key-Format um. Das Skript spart
+nur Checkout-/Build-Zeit durch kleinere Dateien (hier: ~3,9 MB auf
+~48 KB). Das Ergebnis ist nicht byte-identisch mit den bisherigen
+Dateien, aber strukturell und visuell gleichwertig.
 
 ```bash
 pip install Pillow
@@ -182,6 +182,6 @@ Dependabot hält die Actions-Versionen aktuell (`.github/dependabot.yml`).
 ## Hinweise
 
 - `secrets.yaml` wird bewusst nicht mitgeliefert (siehe `.gitignore`).
-- Die Konfiguration ist stark kommentiert (auf Deutsch) — Architektur-
+- Die Konfiguration ist stark kommentiert (auf Deutsch). Architektur-
   Entscheidungen (Snapshot/Staged-Werte, Debounce, Sleep-Timing) stehen
   direkt im YAML.
