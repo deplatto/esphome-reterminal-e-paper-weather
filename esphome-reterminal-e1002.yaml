@@ -24,6 +24,15 @@ substitutions:
   # Schwelle (Prozent), ab der die Akkuanzeige auf dem Display rot wird.
   battery_warn_pct: "15"
 
+  # Nachtmodus: zwischen night_start und night_end (Stunde, 0-23) schlaeft
+  # das Geraet laenger (night_sleep_minutes statt der regulaeren 15min aus
+  # dem deep_sleep:-Block unten). night_start > night_end bedeutet "ueber
+  # Mitternacht hinweg" (z.B. 23 -> 6).
+  night_start: "23"
+  night_end: "6"
+  night_sleep_minutes: "60"
+  day_sleep_minutes: "15"
+
 esphome:
   name: ${device_name}
   friendly_name: ${friendly_name}
@@ -83,7 +92,7 @@ esphome:
                         lambda: 'return !id(maintenance_mode) && !id(refresh_in_progress);'
                       then:
                         - logger.log: "Gehe nach Daten-Timeout schlafen."
-                        - deep_sleep.enter: deep_sleep_1
+                        - script.execute: enter_sleep
                       else:
                         - logger.log: "Wartungsmodus aktiv oder Refresh laeuft, bleibe trotz Daten-Timeout wach."
 
@@ -911,7 +920,7 @@ script:
             lambda: 'return !id(maintenance_mode) && !id(refresh_in_progress);'
           then:
             - logger.log: "Gehe schlafen."
-            - deep_sleep.enter: deep_sleep_1
+            - script.execute: enter_sleep
           else:
             - logger.log: "Wartungsmodus aktiv -- bleibe wach fuer OTA."
 
@@ -926,6 +935,23 @@ script:
       - component.update: battery_voltage
       - component.update: battery_level
       - output.turn_off: bsp_battery_enable
+
+  - id: enter_sleep
+    # Einzige Stelle, die deep_sleep.enter aufruft (Nachtmodus-Logik an
+    # einem Ort statt an jedem Aufrufer dupliziert). Schlafdauer wird pro
+    # Aufruf per templatable sleep_duration anhand der RTC-Stunde gewaehlt:
+    # night_sleep_minutes zwischen night_start und night_end (ueber
+    # Mitternacht hinweg, z.B. 23 -> 6), sonst day_sleep_minutes.
+    mode: single
+    then:
+      - deep_sleep.enter:
+          id: deep_sleep_1
+          sleep_duration: !lambda |-
+            int hour = id(rtc_time).now().hour;
+            bool night = (${night_start} > ${night_end})
+              ? (hour >= ${night_start} || hour < ${night_end})
+              : (hour >= ${night_start} && hour < ${night_end});
+            return night ? (${night_sleep_minutes} * 60000UL) : (${day_sleep_minutes} * 60000UL);
 
   - id: refresh_cycle
     # mode: single -> kein paralleler/doppelter Refresh. Entscheidet nur,
@@ -1098,7 +1124,7 @@ script:
                   lambda: 'return !id(maintenance_mode) && !id(refresh_in_progress) && !id(run_refresh_job).is_running();'
                 then:
                   - logger.log: "Gehe schlafen."
-                  - deep_sleep.enter: deep_sleep_1
+                  - script.execute: enter_sleep
                 else:
                   - logger.log: "Wartungsmodus aktiv oder Refresh laeuft -- bleibe wach fuer OTA."
 

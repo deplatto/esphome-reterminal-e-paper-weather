@@ -106,9 +106,10 @@ homeassistant:
 
 ## Akkulaufzeit
 
-Mit Deep Sleep (90 s wach, 15 min Schlaf) hält das Gerät voraussichtlich
-mehrere Wochen bis Monate auf einem Akku durch, abhängig von Akkugröße
-und WLAN-Signalqualität.
+Mit Deep Sleep (90 s wach, 15 min Schlaf tagsüber, 60 min nachts
+zwischen 23 und 6 Uhr -- per Substitutions anpassbar) hält das Gerät
+voraussichtlich mehrere Wochen bis Monate auf einem Akku durch,
+abhängig von Akkugröße und WLAN-Signalqualität.
 
 - Verbaute Akkugröße: `<TODO: mAh, Oliver ergänzt>`
 - Gemessene Laufzeit: `<TODO: Oliver ergänzt nach Praxistest>`
