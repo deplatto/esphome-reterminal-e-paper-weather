@@ -63,7 +63,7 @@ jobs:
       # (Build-Log + Artifacts-API, nicht nur geraten): ESPHome 2026.11.2
       # baut hier intern immer ueber ESP-IDF, auch mit framework: arduino.
       - name: Firmware-Artefakt hochladen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ github.sha }}
           path: |
