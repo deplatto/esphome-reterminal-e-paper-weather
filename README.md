@@ -86,6 +86,21 @@ homeassistant_packages:
 Die Wetter-Icons (`images/`, `images_optimized/`) sind KI-generiert
 (ChatGPT/DALL·E). Details und Nutzungshinweise: [`images/LICENSE`](images/LICENSE).
 
+### Icon-Pipeline
+
+`tools/optimize_icons.py` erzeugt `images_optimized/*.png` aus den
+Originalen in `images/` (Downscale auf 150x150 + Palette-Quantisierung
+mit erhaltener Transparenz). ESPHome wandelt den Alphakanal beim
+Kompilieren selbst ins RGB565-Chroma-Key-Format um — das Skript spart
+nur Checkout-/Build-Zeit durch kleinere Dateien (hier: ~3,9 MB → ~48 KB).
+Ergebnis ist nicht byte-identisch mit den bisherigen Dateien, aber
+strukturell/visuell gleichwertig.
+
+```bash
+pip install Pillow
+python3 tools/optimize_icons.py
+```
+
 ## Hinweise
 
 - `secrets.yaml` wird bewusst nicht mitgeliefert (siehe `.gitignore`).
