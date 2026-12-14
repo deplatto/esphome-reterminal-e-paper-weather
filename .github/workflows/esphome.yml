@@ -33,7 +33,7 @@ jobs:
           api_encryption_key: "jUNR6KXlwuyOpTewDNn7Rv0aIG+QZpFa/8QriVf1PSU="
           EOF
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
