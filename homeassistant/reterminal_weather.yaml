@@ -8,8 +8,12 @@
 #
 # Einbinden über `packages:` in der configuration.yaml:
 #
-#   homeassistant_packages:
-#     reterminal_weather: !include homeassistant/reterminal_weather.yaml
+#   homeassistant:
+#     packages:
+#       reterminal_weather: !include packages/reterminal_weather.yaml
+#
+# (Diese Datei dazu nach /config/packages/reterminal_weather.yaml kopieren --
+# der Include-Pfad ist relativ zu /config. Details: siehe README.)
 #
 # Voraussetzung: die Open-Meteo-Advanced-Integration (siehe README,
 # Abschnitt "Home Assistant einrichten") liefert die Entity

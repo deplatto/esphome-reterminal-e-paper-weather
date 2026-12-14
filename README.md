@@ -73,10 +73,22 @@ Die übrigen 5 `reterminal_*`-Sensoren erzeugt das mitgelieferte Package
 
 Einbindung des Packages in `configuration.yaml`:
 
+1. `homeassistant/reterminal_weather.yaml` aus diesem Repo nach
+   `/config/packages/reterminal_weather.yaml` kopieren (der Pfad im
+   `!include` unten ist relativ zu `/config`).
+2. In `configuration.yaml` eintragen:
+
 ```yaml
-homeassistant_packages:
-  reterminal_weather: !include homeassistant/reterminal_weather.yaml
+homeassistant:
+  packages:
+    reterminal_weather: !include packages/reterminal_weather.yaml
 ```
+
+> **Wichtig:** Wer die `reterminal_*`-Sensoren bereits selbst definiert
+> hat (z. B. über ein eigenes Template), bindet dieses Package **nicht
+> zusätzlich** ein. Doppelte `unique_id`s führen zu Entitäten mit
+> `_2`-Suffix, und die ESPHome-YAML liest dann die falschen (leeren)
+> Sensoren.
 
 ## Setup
 
