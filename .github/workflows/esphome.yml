@@ -1,0 +1,36 @@
+name: ESPHome Config Check
+
+on:
+  push:
+    paths:
+      - "esphome-reterminal-e1002.yaml"
+      - "secrets.yaml.example"
+      - ".github/workflows/esphome.yml"
+  pull_request:
+    paths:
+      - "esphome-reterminal-e1002.yaml"
+      - "secrets.yaml.example"
+      - ".github/workflows/esphome.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: secrets.yaml aus Vorlage bereitstellen
+        run: cp secrets.yaml.example secrets.yaml
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Version gepinnt auf esphome-reterminal-e1002.yaml's min_version.
+      - name: ESPHome installieren
+        run: pip install esphome==2026.11.2
+
+      - name: esphome config
+        run: esphome config esphome-reterminal-e1002.yaml
+
+      - name: esphome compile
+        run: esphome compile esphome-reterminal-e1002.yaml
