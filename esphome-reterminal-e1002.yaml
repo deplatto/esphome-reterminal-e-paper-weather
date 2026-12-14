@@ -33,6 +33,10 @@ substitutions:
   night_sleep_minutes: "60"
   day_sleep_minutes: "15"
 
+  # Nach wie vielen Stunden ohne erfolgreichen Refresh ein einmaliger
+  # Redraw mit "Daten veraltet"-Hinweis ausgeloest wird.
+  stale_hours: "3"
+
 esphome:
   name: ${device_name}
   friendly_name: ${friendly_name}
@@ -72,9 +76,54 @@ esphome:
                 condition:
                   lambda: 'return id(last_snapshot_hash) != 0;'
                 then:
-                  # E-Paper hält sein Bild auch ohne Versorgung -- die
-                  # letzte gültige Anzeige bleibt einfach stehen.
-                  - logger.log: "Vorherige gueltige Anzeige bleibt erhalten (kein Redraw)."
+                  - if:
+                      condition:
+                        lambda: |-
+                          uint32_t now_epoch = (uint32_t) id(rtc_time).now().timestamp;
+                          uint32_t age_s = now_epoch - id(last_success_epoch);
+                          bool too_old = id(last_success_epoch) != 0 &&
+                                         age_s > (uint32_t) (${stale_hours} * 3600UL);
+                          return too_old && !id(stale_redraw_done);
+                      then:
+                        # Letzter erfolgreicher Datensatz ist zu alt -- einmaliger
+                        # Redraw mit sichtbarem Hinweis, aus den persistierten
+                        # Werten (nicht live aus HA, die sind ja gerade ausgefallen).
+                        # stale_redraw_done verhindert Wiederholung bei jedem
+                        # weiteren Wakeup, solange HA weiter ausfaellt.
+                        - logger.log: "Letzter Refresh laenger als stale_hours her -- einmaliger Redraw mit Hinweis."
+                        - lambda: |-
+                            static const char *conditions[] = {
+                              "sunny", "clear-night", "partlycloudy", "cloudy", "fog",
+                              "rainy", "pouring", "lightning", "lightning-rainy",
+                              "snowy", "snowy-rainy", "hail", "windy", "windy-variant",
+                              "exceptional"
+                            };
+                            int code = id(persisted_condition_code);
+                            if (code < 0 || code > 14) code = 14;
+                            id(staged_condition) = conditions[code];
+                            id(staged_umbrella) = id(persisted_umbrella_ja) ? "ja" : "nein";
+                            id(staged_temp_current) = id(persisted_temp_current);
+                            id(staged_temp_max) = id(persisted_temp_max);
+                            id(staged_temp_min) = id(persisted_temp_min);
+                            id(staged_precip_sum) = id(persisted_precip_sum);
+                            id(staged_precip_prob) = id(persisted_precip_prob);
+                            id(staged_start_hour) = id(persisted_start_hour);
+                            id(staged_year) = id(persisted_year);
+                            id(staged_month) = id(persisted_month);
+                            id(staged_day) = id(persisted_day);
+                            id(staged_weekday) = id(persisted_weekday);
+                            id(staged_bars) = id(persisted_bars);
+                            id(staged_battery_pct) = id(persisted_battery_pct);
+                            id(staged_hash) = id(last_snapshot_hash);
+                            id(stale_redraw_done) = true;
+                        - script.execute:
+                            id: run_refresh_job
+                            fallback: false
+                            stale: true
+                      else:
+                        # E-Paper hält sein Bild auch ohne Versorgung -- die
+                        # letzte gültige Anzeige bleibt einfach stehen.
+                        - logger.log: "Vorherige gueltige Anzeige bleibt erhalten (kein Redraw)."
                 else:
                   # Noch nie erfolgreich gezeichnet -- run_refresh_job
                   # übernimmt Fehleranzeige und Schlafentscheidung selbst
@@ -83,6 +132,7 @@ esphome:
                   - script.execute:
                       id: run_refresh_job
                       fallback: true
+                      stale: false
             - if:
                 condition:
                   lambda: 'return id(last_snapshot_hash) != 0;'
@@ -286,6 +336,94 @@ globals:
     type: int
     restore_value: false
     initial_value: "0"
+
+  # Persistiert ueber Deep Sleep hinweg (restore_value: true): letzter
+  # ERFOLGREICH gezeichneter Datensatz, fuer den Stale-Redraw bei HA-
+  # Ausfall. snapshot_*/staged_* sind bewusst restore_value: false (siehe
+  # deren Kommentare) -- std::string-Globals koennen ohnehin nicht
+  # restore_value: true sein, daher hier der Wetterzustand als Int-Code
+  # (Index in das conditions[]-Array, siehe on_boot und run_refresh_job).
+  - id: last_success_epoch
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
+  - id: stale_redraw_done
+    # Verhindert wiederholte Stale-Redraws bei jedem weiteren Wakeup,
+    # solange HA weiter ausfaellt. Wird bei einem echten neuen
+    # erfolgreichen Refresh wieder zurueckgesetzt.
+    type: bool
+    restore_value: true
+    initial_value: "false"
+  - id: show_stale_banner
+    # Nur waehrend des einen Stale-Redraws selbst gesetzt (nicht
+    # persistiert) -- steuert den sichtbaren Hinweis im Display-Lambda.
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: loop_stale
+    # Spiegelt den stale-Scriptparameter von run_refresh_job in ein
+    # Global (gleiches Muster wie loop_fallback), damit auch Schritte
+    # nach der while-Schleife darauf zugreifen koennen.
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: persisted_condition_code
+    type: int
+    restore_value: true
+    initial_value: "-1"
+  - id: persisted_umbrella_ja
+    type: bool
+    restore_value: true
+    initial_value: "false"
+  - id: persisted_temp_current
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_temp_max
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_temp_min
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_precip_sum
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_precip_prob
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_start_hour
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_year
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_month
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_day
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_weekday
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: persisted_bars
+    type: std::array<int, 12>
+    restore_value: true
+    initial_value: '{0,0,0,0,0,0,0,0,0,0,0,0}'
+  - id: persisted_battery_pct
+    type: int
+    restore_value: true
+    initial_value: "0"
+
   - id: loop_fallback
     # Steuerung der while-Schleife in run_refresh_job (kein rekursiver
     # script.execute-Aufruf nötig/möglich bei mode: single).
@@ -785,10 +923,16 @@ script:
     mode: single
     parameters:
       fallback: bool
+      # true = dieser Redraw zeigt nur alte, persistierte Werte erneut
+      # (Stale-Banner bei HA-Ausfall) -- keine Persistierung/last_success-
+      # Aktualisierung, das waere sonst ein falscher "Erfolg mit neuen Daten".
+      stale: bool
     then:
       - lambda: |-
           id(loop_fallback) = fallback;
+          id(loop_stale) = stale;
           id(loop_active) = true;
+          id(show_stale_banner) = stale;
       - while:
           condition:
             lambda: 'return id(loop_active);'
@@ -880,6 +1024,38 @@ script:
                           id(last_snapshot_hash) = id(snapshot_hash);
                         }
                         ESP_LOGD("dashboard", "Hash gespeichert.");
+                        // Nur bei einem echten, frischen Datensatz persistieren
+                        // (nicht bei Fehleranzeige oder Stale-Redraw -- letzterer
+                        // zeigt ja bereits persistierte, alte Werte erneut an).
+                        if (!id(loop_fallback) && !id(loop_stale)) {
+                          static const char *conditions[] = {
+                            "sunny", "clear-night", "partlycloudy", "cloudy", "fog",
+                            "rainy", "pouring", "lightning", "lightning-rainy",
+                            "snowy", "snowy-rainy", "hail", "windy", "windy-variant",
+                            "exceptional"
+                          };
+                          int code = 14;
+                          for (int i = 0; i < 15; i++) {
+                            if (id(snapshot_condition) == conditions[i]) { code = i; break; }
+                          }
+                          id(persisted_condition_code) = code;
+                          id(persisted_umbrella_ja) = (id(snapshot_umbrella) == "ja");
+                          id(persisted_temp_current) = id(snapshot_temp_current);
+                          id(persisted_temp_max) = id(snapshot_temp_max);
+                          id(persisted_temp_min) = id(snapshot_temp_min);
+                          id(persisted_precip_sum) = id(snapshot_precip_sum);
+                          id(persisted_precip_prob) = id(snapshot_precip_prob);
+                          id(persisted_start_hour) = id(snapshot_start_hour);
+                          id(persisted_year) = id(snapshot_year);
+                          id(persisted_month) = id(snapshot_month);
+                          id(persisted_day) = id(snapshot_day);
+                          id(persisted_weekday) = id(snapshot_weekday);
+                          id(persisted_bars) = id(precip_bar_values);
+                          id(persisted_battery_pct) = id(snapshot_battery_pct);
+                          id(last_success_epoch) = (uint32_t) id(rtc_time).now().timestamp;
+                          id(stale_redraw_done) = false;
+                          ESP_LOGD("dashboard", "Datensatz persistiert (last_success_epoch aktualisiert).");
+                        }
                       } else if (still_updating) {
                         ESP_LOGE("dashboard", "ERZWUNGENER ABBRUCH: Treiber reagiert auch nach 125s nicht -- Panelzustand unbestaetigt, Job wird beendet (keine zweite Wartephase).");
                         id(panel_confirmed) = false;
@@ -890,7 +1066,9 @@ script:
                         ESP_LOGE("dashboard", "Panel-Refresh fehlgeschlagen (Treiber-Warnung oder -Fehler) -- Panelzustand unbestaetigt, Hash NICHT uebernommen.");
                         id(panel_confirmed) = false;
                       }
-                  - lambda: 'id(show_fallback_screen) = false;'
+                  - lambda: |-
+                      id(show_fallback_screen) = false;
+                      id(show_stale_banner) = false;
                   - if:
                       condition:
                         lambda: 'return id(pending_valid_job);'
@@ -1118,6 +1296,7 @@ script:
                   - script.execute:
                       id: run_refresh_job
                       fallback: false
+                      stale: false
           else:
             - if:
                 condition:
@@ -1316,6 +1495,24 @@ display:
           it.printf(x + bar_w / 2, chart_y + chart_h + 8, id(font_small), BLACK,
                     TextAlign::TOP_CENTER, "%s", buf);
         }
+      }
+
+      // Dezenter "Stand"-Zeitstempel des letzten erfolgreichen Refresh,
+      // unten rechts. epoch 0 bedeutet "noch nie erfolgreich", dann wird
+      // nichts gezeichnet.
+      if (id(last_success_epoch) != 0) {
+        auto stand = ESPTime::from_epoch_utc(id(last_success_epoch));
+        char stand_buf[32];
+        snprintf(stand_buf, sizeof(stand_buf), "Stand: %02d.%02d. %02d:%02d",
+                 stand.day_of_month, stand.month, stand.hour, stand.minute);
+        it.printf(754, 460, id(font_small), BLACK, TextAlign::TOP_RIGHT, "%s", stand_buf);
+      }
+
+      // Sichtbarer Hinweis, nur waehrend des einmaligen Stale-Redraws
+      // gesetzt -- bleibt danach als Teil des gezeichneten Bildes auf dem
+      // e-Paper stehen, bis der naechste echte (nicht-stale) Redraw erfolgt.
+      if (id(show_stale_banner)) {
+        it.printf(46, 460, id(font_small), RED, TextAlign::TOP_LEFT, "Daten veraltet");
       }
 
 # Periodische Batteriemessung während des Wartungsmodus (OTA-Sessions können

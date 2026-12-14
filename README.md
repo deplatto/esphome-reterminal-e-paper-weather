@@ -29,12 +29,16 @@ voraussichtlich mehrere Wochen bis Monate auf einem Akku (siehe
   als eingebettete, vorkomprimierte RGB565-Assets)
 - Datum über eine PCF8563-RTC (bleibt im Deep Sleep genau)
 - Lokale Temperatur/Luftfeuchtigkeit zusätzlich per Onboard-SHT4x-Sensor
-- Batteriestand per ADC mit Kalibrierkurve
+- Batteriestand per ADC mit Kalibrierkurve, auf dem Display angezeigt
+  (Symbol + Prozent, rot unter battery_warn_pct)
 - Deep Sleep: 90 s wach (Refresh dauert 25–40 s bei Farb-ePaper),
-  15 min Schlaf; KEY0 weckt das Gerät jederzeit manuell
+  15 min Schlaf tagsüber / 60 min nachts; KEY0 weckt das Gerät jederzeit
+  manuell und erzwingt einen Redraw, KEY2 löst einen manuellen Redraw aus
 - Fallback-/Fehleranzeige, wenn nach 20 s kein vollständiger HA-Datensatz
   eintrifft — sonst bleibt bei WLAN-/HA-Ausfall einfach das letzte Bild
-  stehen (e-Paper hält sein Bild ohne Strom)
+  stehen (e-Paper hält sein Bild ohne Strom). Dauert der Ausfall länger
+  als stale_hours (Default 3h), zeichnet das Gerät einmalig einen
+  "Daten veraltet"-Hinweis auf das letzte bekannte Dashboard
 - Wartungsmodus per Taste: verhindert Deep Sleep, damit OTA-Updates
   zuverlässig funktionieren
 - Debounce/Snapshot-Logik, damit das Display nur bei tatsächlich
