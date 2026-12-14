@@ -1,16 +1,5 @@
 # ESPHome Weather Dashboard — Seeed reTerminal E1002 (e-Paper)
 
-## Quick Start
-
-ESPHome configuration for a battery-powered weather dashboard on the
-[Seeed Studio reTerminal E1002](https://wiki.seeedstudio.com/reTerminal_E_Series_Introduction/)
-(ESP32-S3 color e-paper). Pulls forecast data (Open-Meteo) from Home
-Assistant, sleeps most of the time (deep sleep), survives Wi-Fi/HA
-outages by keeping the last valid image on screen. Copy
-`secrets.yaml.example` → `secrets.yaml`, set up the Home Assistant side
-(see below), flash with ESPHome ≥ 2026.11.2. German comments throughout
-the YAML; this README is German below this section.
-
 <!-- docs/screenshot.jpg: Platzhalter, Bild folgt (siehe "Offen bei Oliver").
 ![Foto des reTerminal E1002 im Betrieb](docs/screenshot.jpg)
 -->
