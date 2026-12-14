@@ -133,8 +133,8 @@ und WLAN-Signalqualität.
 
 ## Icons
 
-Die Wetter-Icons (`images/`, `images_optimized/`) sind KI-generiert
-(ChatGPT/DALL·E). Details und Nutzungshinweise: [`images/LICENSE`](images/LICENSE).
+Die Wetter-Icons (`images/`, `images_optimized/`) sind mit ChatGPT erzeugt
+und vom Repo-Inhaber unter CC0 1.0 freigegeben: [`images/LICENSE`](images/LICENSE).
 
 ### Icon-Pipeline
 
