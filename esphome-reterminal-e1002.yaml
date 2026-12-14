@@ -25,6 +25,16 @@ esphome:
   on_boot:
     priority: 600
     then:
+      # KEY0 (GPIO3) ist der einzige Deep-Sleep-Wakeup-Pin (ext1). Ein
+      # manueller Wakeup per Tastendruck soll das Dashboard neu zeichnen,
+      # auch wenn sich die HA-Daten seit dem letzten Snapshot nicht
+      # geändert haben -- panel_confirmed = false erzwingt das über die
+      # bestehende must_redraw-Logik in refresh_cycle.
+      - lambda: |-
+          if (esphome::deep_sleep::get_wakeup_cause() == esphome::deep_sleep::WAKEUP_CAUSE_GPIO) {
+            ESP_LOGD("dashboard", "Aufgeweckt durch KEY0 -- erzwinge Redraw.");
+            id(panel_confirmed) = false;
+          }
       # SD-Karte und Mikrofon bleiben aus (Stromsparen), Konfiguration
       # bleibt für späteren manuellen Gebrauch erhalten.
       - script.execute: measure_battery
@@ -646,7 +656,12 @@ binary_sensor:
       - delayed_off: 20ms
     on_press:
       then:
-        - logger.log: "KEY2 (GPIO5) pressed"
+        - logger.log: "KEY2 (GPIO5) pressed -- manueller Redraw erzwungen."
+        # Gleiche Logik wie beim KEY0-Wakeup: erzwingt ueber die bestehende
+        # must_redraw-Pruefung in refresh_cycle einen Redraw, auch ohne
+        # Datenaenderung.
+        - lambda: 'id(panel_confirmed) = false;'
+        - script.execute: refresh_cycle
 
   # SD-Kartenerkennung, LOW bei eingelegter Karte.
   - platform: gpio

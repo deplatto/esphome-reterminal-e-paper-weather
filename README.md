@@ -48,9 +48,9 @@ voraussichtlich mehrere Wochen bis Monate auf einem Akku (siehe
 
 | Taste | GPIO | Funktion |
 |---|---|---|
-| KEY0 (rechts, grün) | GPIO3 | Weckt das Gerät aus dem Deep Sleep (ext1-Wakeup) |
+| KEY0 (rechts, grün) | GPIO3 | Weckt das Gerät aus dem Deep Sleep (ext1-Wakeup) und erzwingt einen Redraw |
 | KEY1 (Mitte) | GPIO4 | Wartungsmodus umschalten (sperrt Deep Sleep für sichere OTA-Updates) |
-| KEY2 (links) | GPIO5 | aktuell nur geloggt, keine Aktion |
+| KEY2 (links) | GPIO5 | Manueller Redraw im laufenden Betrieb |
 
 ## Home Assistant einrichten
 
