@@ -1,0 +1,1240 @@
+# reTerminal E1002 — ESPHome-Wetter-Dashboard auf Basis der Seeed-
+# Firmware-Hub-Vollausstattung. Ziel-/Mindestversion: ESPHome 2026.11.2.
+
+substitutions:
+  device_name: reterminal-e1002
+  friendly_name: "reTerminal_E1002"
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.11.2
+  on_boot:
+    priority: 600
+    then:
+      # SD-Karte und Mikrofon bleiben aus (Stromsparen), Konfiguration
+      # bleibt für späteren manuellen Gebrauch erhalten.
+      - script.execute: measure_battery
+      # RTC-Zeit beim Boot auslesen
+      - pcf8563.read_time:
+      # Kurzer LED-Selbsttest (Buzzer-Piepton deaktiviert)
+      - light.turn_on: onboard_led
+      - delay: 250ms
+      - light.turn_off: onboard_led
+      - logger.log: "Boot abgeschlossen, warte auf WLAN/HA-Daten."
+      # Sicherheitsnetz bei WLAN-/HA-Ausfall: ohne vollständigen Datensatz
+      # nach 20s nicht länger auf den regulären Refresh warten.
+      - delay: 20s
+      - if:
+          condition:
+            lambda: 'return !id(data_ready_this_boot) && !id(refresh_in_progress);'
+          then:
+            - logger.log: "Daten-Timeout (20s): kein vollstaendiger HA-Datensatz erhalten."
+            - if:
+                condition:
+                  lambda: 'return id(last_snapshot_hash) != 0;'
+                then:
+                  # E-Paper hält sein Bild auch ohne Versorgung -- die
+                  # letzte gültige Anzeige bleibt einfach stehen.
+                  - logger.log: "Vorherige gueltige Anzeige bleibt erhalten (kein Redraw)."
+                else:
+                  # Noch nie erfolgreich gezeichnet -- run_refresh_job
+                  # übernimmt Fehleranzeige und Schlafentscheidung selbst
+                  # (fire-and-forget, wir warten hier nicht darauf).
+                  - logger.log: "Keine vorherige Anzeige bekannt, starte Fehleranzeige-Job."
+                  - script.execute:
+                      id: run_refresh_job
+                      fallback: true
+            - if:
+                condition:
+                  lambda: 'return id(last_snapshot_hash) != 0;'
+                then:
+                  - if:
+                      condition:
+                        lambda: 'return !id(maintenance_mode) && !id(refresh_in_progress);'
+                      then:
+                        - logger.log: "Gehe nach Daten-Timeout schlafen."
+                        - deep_sleep.enter: deep_sleep_1
+                      else:
+                        - logger.log: "Wartungsmodus aktiv oder Refresh laeuft, bleibe trotz Daten-Timeout wach."
+
+globals:
+  - id: last_snapshot_hash
+    # Hash des zuletzt bestätigt angezeigten Snapshots. Bleibt über
+    # Deep Sleep erhalten, sonst gilt jeder Wakeup fälschlich als Änderung.
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
+  - id: target_hash
+    # Hash des aktuell angestrebten Standes (gezeichnet, in Arbeit oder
+    # vorgemerkt) -- Vergleichsbasis in refresh_cycle statt last_snapshot_hash.
+    # Flüchtig: im Leerlauf wird es dort immer neu aus last_snapshot_hash
+    # gesetzt, sonst bliebe ein fehlgeschlagener Zielwert dauerhaft "erledigt".
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: data_ok
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: needs_redraw
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: panel_confirmed
+    # false = aktueller Panelinhalt nicht sicher bekannt (z.B. nach
+    # erzwungenem Abbruch oder Treiber-Warnung/-Fehler). Bleibt über
+    # Deep Sleep erhalten, damit ein unbestätigtes Bild nicht als gültig gilt.
+    type: bool
+    restore_value: true
+    initial_value: "true"
+  - id: data_ready_this_boot
+    # Wird vom refresh_cycle-Script gesetzt, sobald einmal ein vollständiger,
+    # gültiger HA-Datensatz verarbeitet wurde (unabhängig davon, ob sich die
+    # sichtbaren Werte tatsächlich geändert haben). Dient dem 20s-Timeout
+    # in on_boot, um einen echten WLAN-/HA-Ausfall zu erkennen.
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: refresh_in_progress
+    # Verhindert, dass der 20s-Timeout in on_boot einen noch laufenden,
+    # legitimen Refresh unterbricht/doppelt behandelt.
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: maintenance_mode
+    # Per KEY1 (GPIO4) umschaltbar. Solange aktiv, wird kein Deep Sleep
+    # ausgelöst, damit OTA-Updates sicher möglich sind.
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: show_fallback_screen
+    # Von run_refresh_job gesetzt: lässt die Display-Lambda eine neutrale
+    # "keine Daten"-Anzeige statt des normalen Dashboards zeichnen.
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: pending_valid_job
+    # Gesetzt, wenn während eines laufenden run_refresh_job bereits ein
+    # neuerer, gültiger Wetterdatensatz eintrifft -- der Job verarbeitet
+    # ihn selbst am Ende, vor dem Schlafen.
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  # Snapshot: vom Display tatsächlich gezeichnete Werte (nur run_refresh_job schreibt).
+  - id: snapshot_condition
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+  - id: snapshot_umbrella
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+  - id: snapshot_temp_current
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_temp_max
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_temp_min
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_precip_sum
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_precip_prob
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_start_hour
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_year
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_month
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_day
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_weekday
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: snapshot_hash
+    # Hash des eingefrorenen Snapshots, zu Jobbeginn aus staged_hash kopiert.
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: precip_bar_values
+    # Die 12 validierten Niederschlagswahrscheinlichkeits-Werte (0-100),
+    # vom run_refresh_job aus staged_bars übernommen.
+    type: std::array<int, 12>
+    restore_value: false
+    initial_value: '{0,0,0,0,0,0,0,0,0,0,0,0}'
+  # Staged: nächster zu zeichnender Datensatz (von refresh_cycle geschrieben).
+  - id: staged_condition
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+  - id: staged_umbrella
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+  - id: staged_temp_current
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: staged_temp_max
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: staged_temp_min
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: staged_precip_sum
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: staged_precip_prob
+    type: float
+    restore_value: false
+    initial_value: "0"
+  - id: staged_start_hour
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: staged_year
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: staged_month
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: staged_day
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: staged_weekday
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: staged_bars
+    type: std::array<int, 12>
+    restore_value: false
+    initial_value: '{0,0,0,0,0,0,0,0,0,0,0,0}'
+  - id: staged_hash
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: loop_fallback
+    # Steuerung der while-Schleife in run_refresh_job (kein rekursiver
+    # script.execute-Aufruf nötig/möglich bei mode: single).
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: loop_active
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: arduino
+
+# Serielles Logging aktivieren. Die reTerminal-E-Serie hat eine CH340K-
+# USB-UART-Brücke auf UART0; der ESP32-S3-Standardlogger über USB_CDC
+# liefert sonst keine Ausgabe auf dem physischen Port.
+logger:
+  hardware_uart: UART0
+
+# Schriftarten
+font:
+  - file: "gfonts://Inter@700"
+    id: font_date
+    size: 36
+    bpp: 1
+    glyphs: [' 0123456789.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄÖÜäöüß']
+  - file: "gfonts://Inter@700"
+    id: font_temperature
+    size: 108
+    bpp: 1
+    glyphs: ['0123456789°-−+. ']
+  - file: "gfonts://Inter@400"
+    id: font_weather
+    size: 20
+    bpp: 1
+    glyphs: [' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄÖÜäöüß°.,:;-–−+/%·!?']
+  - file: "gfonts://Inter@700"
+    id: font_label
+    size: 15
+    bpp: 1
+    glyphs: [' ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789']
+  - file: "gfonts://Inter@400"
+    id: font_small
+    size: 16
+    bpp: 1
+    glyphs: [' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄÖÜäöüß°.,:;-–−+/%·↑↓']
+  - file: "gfonts://Inter@700"
+    id: font_precipitation
+    size: 19
+    bpp: 1
+    glyphs: [' 0123456789.,%·m-']
+
+# SPI — gemeinsam genutzt von ePaper-Display und SD-Karte
+spi:
+  id: epaper_spi_bus
+  clk_pin: GPIO7
+  mosi_pin: GPIO9
+  # MISO wird für das Lesen der SD-Karte benötigt (ePaper ist nur Schreibzugriff)
+  miso_pin: GPIO8
+
+# I2C — gemeinsam genutzt von SHT4x-Sensor und PCF8563-RTC
+i2c:
+  scl: GPIO20
+  sda: GPIO19
+
+output:
+  # Onboard-LED (Low-aktiv)
+  - platform: gpio
+    pin: GPIO6
+    id: bsp_led
+    inverted: true
+
+  # SD-Karte Stromversorgung schalten
+  - platform: gpio
+    pin: GPIO16
+    id: bsp_sd_enable
+
+  # Batteriemessschaltung schalten
+  - platform: gpio
+    pin: GPIO21
+    id: bsp_battery_enable
+
+  # Buzzer-PWM-Ausgang ('ledc' ist die ESP32-Hardware-PWM)
+  - platform: ledc
+    pin: GPIO45
+    id: buzzer_pwm
+    frequency: 1000Hz
+
+  # Mikrofon-Stromversorgung (TPS22916 Load-Switch), muss vor der
+  # Aufnahme auf HIGH gesetzt werden
+  - platform: gpio
+    pin: GPIO38
+    id: mic_power_enable
+
+image:
+  - platform: file
+    file: "images_optimized/sunny.png"
+    id: icon_sunny
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/clear-night.png"
+    id: icon_clear_night
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/partlycloudy.png"
+    id: icon_partlycloudy
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/partlycloudy-rainy.png"
+    id: icon_partlycloudy_rainy
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/cloudy.png"
+    id: icon_cloudy
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/fog.png"
+    id: icon_fog
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/rainy.png"
+    id: icon_rainy
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/pouring.png"
+    id: icon_pouring
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/lightning.png"
+    id: icon_lightning
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/lightning-rainy.png"
+    id: icon_lightning_rainy
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/snowy.png"
+    id: icon_snowy
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/snowy-rainy.png"
+    id: icon_snowy_rainy
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/hail.png"
+    id: icon_hail
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/windy.png"
+    id: icon_windy
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/windy-variant.png"
+    id: icon_windy_variant
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/exceptional.png"
+    id: icon_exceptional
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/umbrella.png"
+    id: icon_umbrella
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+
+sensor:
+  # Battery voltage (ADC on GPIO1).
+  # update_interval: never -- Messung erfolgt power-zykliert über das
+  # measure_battery-Script (einmal pro Wakeup + periodisch im Wartungsmodus),
+  # nicht per eigenem Timer, damit die Messschaltung nicht dauerhaft an bleibt.
+  - platform: adc
+    pin: GPIO1
+    name: "Battery Voltage"
+    id: battery_voltage
+    update_interval: never
+    attenuation: 12db
+    filters:
+      # Kompensiert den eingebauten Spannungsteiler (1:2)
+      - multiply: 2.0
+
+  # Battery level (Prozent).
+  - platform: template
+    name: "Battery Level"
+    id: battery_level
+    unit_of_measurement: "%"
+    icon: "mdi:battery"
+    device_class: battery
+    state_class: measurement
+    lambda: 'return id(battery_voltage).state;'
+    update_interval: never
+    filters:
+      - calibrate_linear:
+          - 4.15 -> 100.0
+          - 3.96 -> 90.0
+          - 3.91 -> 80.0
+          - 3.85 -> 70.0
+          - 3.80 -> 60.0
+          - 3.75 -> 50.0
+          - 3.68 -> 40.0
+          - 3.58 -> 30.0
+          - 3.49 -> 20.0
+          - 3.41 -> 10.0
+          - 3.30 -> 5.0
+          - 3.27 -> 0.0
+      - clamp:
+          min_value: 0
+          max_value: 100
+
+  # SHT4x Temperatur & Luftfeuchtigkeit (I2C).
+  - platform: sht4x
+    id: sht4x_sensor
+    temperature:
+      name: "Temperature"
+      id: temp_sensor
+    humidity:
+      name: "Relative Humidity"
+      id: hum_sensor
+    update_interval: 60s
+  - platform: homeassistant
+    entity_id: sensor.open_meteo_advanced_temperature_current
+    id: ha_temp_current
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
+  - platform: homeassistant
+    entity_id: sensor.open_meteo_advanced_temperature_max_daily
+    id: ha_temp_max
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
+  - platform: homeassistant
+    entity_id: sensor.open_meteo_advanced_temperature_min_daily
+    id: ha_temp_min
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
+  - platform: homeassistant
+    entity_id: sensor.reterminal_niederschlagssumme_12h
+    id: ha_precip_sum
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
+  - platform: homeassistant
+    entity_id: sensor.reterminal_niederschlagswahrscheinlichkeit_max_12h
+    id: ha_precip_prob
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
+  - platform: homeassistant
+    # Attribut derselben HA-Entität wie ha_precip_bars -- beide stammen aus
+    # demselben HA-Trigger, kommen in ESPHome aber über getrennte
+    # Abonnements an (keine Garantie für gleichzeitige Zustellung).
+    entity_id: sensor.reterminal_niederschlagswahrscheinlichkeit_balken
+    attribute: start_hour
+    id: ha_precip_start_hour
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
+
+text_sensor:
+  - platform: homeassistant
+    entity_id: weather.open_meteo_advanced_weather
+    id: ha_condition
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
+  - platform: homeassistant
+    entity_id: sensor.reterminal_regenschirm_noetig
+    id: ha_umbrella_needed
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
+  - platform: homeassistant
+    entity_id: sensor.reterminal_niederschlagswahrscheinlichkeit_balken
+    id: ha_precip_bars
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
+
+binary_sensor:
+  # KEY0 (GPIO3)
+  - platform: gpio
+    pin:
+      number: GPIO3
+      allow_other_uses: true
+      mode: INPUT
+      inverted: true
+    id: button_1
+    name: "KEY0 Right Green Button"
+    filters:
+      - delayed_on: 20ms
+      - delayed_off: 20ms
+    on_press:
+      then:
+        - logger.log: "KEY0 (GPIO3) pressed"
+
+  # KEY1 (GPIO4)
+  - platform: gpio
+    pin:
+      number: GPIO4
+      mode: INPUT
+      inverted: true
+    id: button_2
+    name: "KEY1 Middle Button"
+    filters:
+      - delayed_on: 20ms
+      - delayed_off: 20ms
+    on_press:
+      then:
+        - logger.log: "KEY1 (GPIO4) pressed"
+        - lambda: 'id(maintenance_mode) = !id(maintenance_mode);'
+        - script.execute: sync_sleep_lock
+        - if:
+            condition:
+              lambda: 'return id(maintenance_mode);'
+            then:
+              - logger.log: "Wartungsmodus AKTIVIERT (KEY1) - Deep Sleep gesperrt fuer OTA."
+            else:
+              - logger.log: "Wartungsmodus DEAKTIVIERT (KEY1)."
+
+  # KEY2 (GPIO5)
+  - platform: gpio
+    pin:
+      number: GPIO5
+      mode: INPUT
+      inverted: true
+    id: button_3
+    name: "KEY2 Left Button"
+    filters:
+      - delayed_on: 20ms
+      - delayed_off: 20ms
+    on_press:
+      then:
+        - logger.log: "KEY2 (GPIO5) pressed"
+
+  # SD-Kartenerkennung, LOW bei eingelegter Karte.
+  - platform: gpio
+    pin:
+      number: GPIO15
+      mode: INPUT_PULLUP
+      inverted: true
+    id: sd_card_detect
+    name: "SD Card Detected"
+
+light:
+  - platform: binary
+    name: "Onboard LED"
+    output: bsp_led
+    id: onboard_led
+
+  # Buzzer als "Licht" eingebunden: Helligkeit = Lautstärke
+  - platform: monochromatic
+    output: buzzer_pwm
+    name: "Buzzer"
+    id: buzzer
+    default_transition_length: 0s
+
+time:
+  # PCF8563 hängt an I2C-Adresse 0x51 mit CR1220-Knopfzellen-Pufferung.
+  # Beim Boot wird die RTC gelesen; bei HA-Zeitabgleich wird zurückgeschrieben.
+  - platform: pcf8563
+    id: rtc_time
+    address: 0x51
+    # Periodisches Neu-Lesen nicht nötig, der HA-Zeitabgleich übernimmt das
+    update_interval: never
+
+  - platform: homeassistant
+    # Schreibt einen HA-Zeitabgleich in die Hardware-RTC
+    on_time_sync:
+      then:
+        - pcf8563.write_time:
+        # Falls beim Boot die RTC-Zeit ungültig war (leere Batterie/Kaltstart)
+        # und bereits vollständige HA-Daten vorlagen, wäre refresh_cycle
+        # zuvor mit data_ok=false verworfen worden, ohne automatischen
+        # Retry. Nach dem Zeitabgleich erneut anstoßen.
+        - script.execute: debounce_trigger
+
+# Home Assistant native API
+api:
+  encryption:
+    key: !secret api_encryption_key
+  # Jeder ha_*-Sensor löst beim Eintreffen script: debounce_trigger aus.
+  on_client_connected:
+    - logger.log: "API-Client verbunden, warte auf HA-Entitaetssync..."
+
+script:
+  - id: debounce_trigger
+    # Prüft die Daten 1,5s nach dem letzten HA-Update (mode: restart
+    # verschiebt die Prüfung bei jedem weiteren Treffer erneut).
+    mode: restart
+    then:
+      - delay: 1500ms
+      - script.execute: refresh_cycle
+
+  - id: sync_sleep_lock
+    # Einzige Stelle, die deep_sleep.prevent/allow aufruft. Leitet die
+    # Schlafsperre konsistent aus BEIDEN Zuständen ab (Wartungsmodus ODER
+    # laufender Refresh), statt sie an verstreuten Stellen unabhängig
+    # voneinander zu setzen/aufzuheben (sonst kann z.B. ein "allow" am Ende
+    # eines Refreshs eine per KEY1 aktive Wartungsmodus-Sperre versehentlich
+    # wieder aufheben).
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: 'return id(maintenance_mode) || id(refresh_in_progress);'
+          then:
+            - deep_sleep.prevent: deep_sleep_1
+          else:
+            - deep_sleep.allow: deep_sleep_1
+
+  - id: run_refresh_job
+    # Alleiniger Besitzer der gesamten Refresh-Sequenz (Bildwahl, Snapshot,
+    # Zeichnen, Erfolgsprüfung, Hash-Übernahme, Schlafentscheidung).
+    # on_boot/refresh_cycle rufen nur per fire-and-forget auf. Ein "queued"-
+    # Script würde zwei Aufrufer auf dieselbe Warteschlange warten lassen
+    # und das Ergebnis des jeweils anderen übernehmen (is_running() bleibt
+    # für die gesamte Warteschlangen-Laufzeit true) -- deshalb mode: single
+    # plus pending_valid_job für währenddessen eintreffende neue Daten,
+    # verarbeitet in der while-Schleife unten vor dem Schlafengehen.
+    mode: single
+    parameters:
+      fallback: bool
+    then:
+      - lambda: |-
+          id(loop_fallback) = fallback;
+          id(loop_active) = true;
+      - while:
+          condition:
+            lambda: 'return id(loop_active);'
+          then:
+            # Treiber freigeben lassen, bevor component.update() erneut
+            # aufgerufen wird (siehe Wartefristen unten).
+            - if:
+                condition:
+                  lambda: 'return id(epaper_display).is_updating();'
+                then:
+                  - logger.log: "Treiber von vorherigem Versuch noch beschaeftigt -- warte, bevor naechster Auftrag startet."
+                  - wait_until:
+                      condition:
+                        lambda: 'return !id(epaper_display).is_updating();'
+                      timeout: 80s
+            - if:
+                condition:
+                  lambda: 'return id(epaper_display).is_updating();'
+                then:
+                  # Treiber hängt dauerhaft -- kein weiterer component.update()-
+                  # Aufruf, Versuch als fehlgeschlagen behandeln.
+                  - logger.log: "FEHLER: Treiber haengt dauerhaft fest -- Refresh wird abgebrochen (Panelzustand unbestaetigt)."
+                  - lambda: |-
+                      id(target_hash) = id(last_snapshot_hash);
+                      id(panel_confirmed) = false;
+                      id(pending_valid_job) = false;
+                      id(loop_active) = false;
+                else:
+                  # Snapshot (inkl. Hash) hier einmalig aus staged_* übernehmen --
+                  # Display-Lambda und Erfolgsprüfung lesen danach nur noch
+                  # snapshot_*, unbeeinflusst von einem neuen refresh_cycle-Lauf.
+                  - lambda: |-
+                      id(refresh_in_progress) = true;
+                      id(show_fallback_screen) = id(loop_fallback);
+                      if (!id(loop_fallback)) {
+                        id(snapshot_condition) = id(staged_condition);
+                        id(snapshot_umbrella) = id(staged_umbrella);
+                        id(snapshot_temp_current) = id(staged_temp_current);
+                        id(snapshot_temp_max) = id(staged_temp_max);
+                        id(snapshot_temp_min) = id(staged_temp_min);
+                        id(snapshot_precip_sum) = id(staged_precip_sum);
+                        id(snapshot_precip_prob) = id(staged_precip_prob);
+                        id(snapshot_start_hour) = id(staged_start_hour);
+                        id(snapshot_year) = id(staged_year);
+                        id(snapshot_month) = id(staged_month);
+                        id(snapshot_day) = id(staged_day);
+                        id(snapshot_weekday) = id(staged_weekday);
+                        id(snapshot_hash) = id(staged_hash);
+                        id(precip_bar_values) = id(staged_bars);
+                      }
+                  - script.execute: sync_sleep_lock
+                  - lambda: 'id(epaper_display).status_clear_warning();'
+                  - component.update: epaper_display
+                  # is_updating() bleibt bei einem internen Busy-Pin-Timeout
+                  # (abandon_update_()) ebenfalls false, zusammen mit einer
+                  # Warnung -- allein kann es Erfolg daher nicht von einem
+                  # solchen Fehlschlag unterscheiden. Nach 45s weiter auf den
+                  # laufenden Refresh warten. Ist der Treiber nach insgesamt
+                  # 125s noch belegt, den Auftrag beenden. Die 120s des
+                  # Treibers (epaper_spi.h) gelten für eine BUSY-Wartephase
+                  # und sind keine Garantie für die Gesamtdauer.
+                  - wait_until:
+                      condition:
+                        lambda: 'return !id(epaper_display).is_updating();'
+                      timeout: 45s
+                  - if:
+                      condition:
+                        lambda: 'return id(epaper_display).is_updating();'
+                      then:
+                        - logger.log: "Treiber nach 45s (weiche Frist) noch aktiv -- warte auf tatsaechlichen Abschluss."
+                        - wait_until:
+                            condition:
+                              lambda: 'return !id(epaper_display).is_updating();'
+                            timeout: 80s
+                  # Bei Warnung oder Fehler bleibt das Bild unbestätigt. Ist der
+                  # Treiber nach 125s noch aktiv, endet der gesamte Auftrag.
+                  - lambda: |-
+                      bool still_updating = id(epaper_display).is_updating();
+                      bool ok = !still_updating &&
+                                !id(epaper_display).status_has_warning() &&
+                                !id(epaper_display).status_has_error();
+                      if (ok) {
+                        ESP_LOGD("dashboard", "Panel-Refresh erfolgreich abgeschlossen.");
+                        id(panel_confirmed) = true;
+                        if (id(loop_fallback)) {
+                          id(last_snapshot_hash) = 0xFFFFFFFF;
+                        } else {
+                          id(last_snapshot_hash) = id(snapshot_hash);
+                        }
+                        ESP_LOGD("dashboard", "Hash gespeichert.");
+                      } else if (still_updating) {
+                        ESP_LOGE("dashboard", "ERZWUNGENER ABBRUCH: Treiber reagiert auch nach 125s nicht -- Panelzustand unbestaetigt, Job wird beendet (keine zweite Wartephase).");
+                        id(panel_confirmed) = false;
+                        id(target_hash) = id(last_snapshot_hash);
+                        id(pending_valid_job) = false;
+                        id(loop_active) = false;
+                      } else {
+                        ESP_LOGE("dashboard", "Panel-Refresh fehlgeschlagen (Treiber-Warnung oder -Fehler) -- Panelzustand unbestaetigt, Hash NICHT uebernommen.");
+                        id(panel_confirmed) = false;
+                      }
+                  - lambda: 'id(show_fallback_screen) = false;'
+                  - if:
+                      condition:
+                        lambda: 'return id(pending_valid_job);'
+                      then:
+                        # Entspricht der vorgemerkte Datensatz bereits der
+                        # bestätigten Anzeige, genügt diese -- sonst jetzt
+                        # verarbeiten, bevor das Gerät schlafen geht.
+                        - if:
+                            condition:
+                              lambda: 'return id(staged_hash) == id(last_snapshot_hash) && id(panel_confirmed);'
+                            then:
+                              - logger.log: "Vorgemerkter Datensatz entspricht bereits der bestaetigten Anzeige -- kein weiterer Refresh noetig."
+                              - lambda: |-
+                                  id(pending_valid_job) = false;
+                                  id(loop_active) = false;
+                            else:
+                              - logger.log: "Vorgemerkter Datensatz wird jetzt verarbeitet."
+                              - lambda: |-
+                                  id(pending_valid_job) = false;
+                                  id(loop_fallback) = false;
+                      else:
+                        - lambda: 'id(loop_active) = false;'
+      - lambda: 'id(refresh_in_progress) = false;'
+      - script.execute: sync_sleep_lock
+      - if:
+          condition:
+            lambda: 'return !id(maintenance_mode) && !id(refresh_in_progress);'
+          then:
+            - logger.log: "Gehe schlafen."
+            - deep_sleep.enter: deep_sleep_1
+          else:
+            - logger.log: "Wartungsmodus aktiv -- bleibe wach fuer OTA."
+
+  - id: measure_battery
+    # Power-zyklierte Batteriemessung: Schaltung erst einschalten, nach
+    # Stabilisierung messen, danach wieder abschalten -- statt die
+    # Messschaltung dauerhaft unter Spannung zu lassen.
+    mode: single
+    then:
+      - output.turn_on: bsp_battery_enable
+      - delay: 200ms
+      - component.update: battery_voltage
+      - component.update: battery_level
+      - output.turn_off: bsp_battery_enable
+
+  - id: refresh_cycle
+    # mode: single -> kein paralleler/doppelter Refresh. Entscheidet nur,
+    # ob/was gezeichnet werden soll -- Zeichnen, Hash-Übernahme und
+    # Schlafentscheidung liegen komplett bei run_refresh_job.
+    mode: single
+    then:
+      # Prüft Vollständigkeit/Gültigkeit aller HA-Werte (Startstunde nur
+      # als Ganzzahl 0-23) und validiert die Niederschlags-CSV streng:
+      # exakt 12 kommagetrennte Ganzzahlen 0-100, sonst ist der Datensatz
+      # ungültig. Baut danach den Snapshot genau so, wie er später
+      # gezeichnet wird (bewusst ohne lokale Stunde, damit ein reiner
+      # Stundenwechsel ohne neue Daten keinen Redraw auslöst) und bildet
+      # daraus per FNV-1a einen Hash. Ein Redraw wird vorgemerkt, wenn
+      # sich der Hash ändert oder panel_confirmed == false ist.
+      - lambda: |-
+          bool ok = true;
+          if (!id(ha_temp_current).has_state() || !std::isfinite(id(ha_temp_current).state)) ok = false;
+          if (!id(ha_temp_max).has_state()     || !std::isfinite(id(ha_temp_max).state))     ok = false;
+          if (!id(ha_temp_min).has_state()     || !std::isfinite(id(ha_temp_min).state))     ok = false;
+          if (!id(ha_precip_sum).has_state()   || !std::isfinite(id(ha_precip_sum).state))   ok = false;
+          if (!id(ha_precip_prob).has_state()  || !std::isfinite(id(ha_precip_prob).state))  ok = false;
+          float raw_start_hour = id(ha_precip_start_hour).state;
+          bool start_hour_ok = id(ha_precip_start_hour).has_state() &&
+                                std::isfinite(raw_start_hour) &&
+                                raw_start_hour == std::floor(raw_start_hour) &&
+                                raw_start_hour >= 0.0f && raw_start_hour <= 23.0f;
+          if (!start_hour_ok) ok = false;
+          auto bad_text = [](const std::string &s) {
+            return s.empty() || s == "unknown" || s == "unavailable";
+          };
+          if (bad_text(id(ha_condition).state))       ok = false;
+          if (bad_text(id(ha_umbrella_needed).state))  ok = false;
+          if (bad_text(id(ha_precip_bars).state))      ok = false;
+          if (!id(rtc_time).now().is_valid())          ok = false;
+
+          std::array<int, 12> parsed_bars{};
+          bool bars_valid = ok;
+          if (bars_valid) {
+            const std::string &raw = id(ha_precip_bars).state;
+            std::vector<std::string> tokens;
+            size_t start = 0;
+            while (start <= raw.size()) {
+              size_t comma = raw.find(',', start);
+              tokens.push_back(raw.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
+              if (comma == std::string::npos) break;
+              start = comma + 1;
+            }
+            if (tokens.size() != 12) {
+              bars_valid = false;
+            } else {
+              for (size_t i = 0; i < 12 && bars_valid; i++) {
+                const std::string &tok = tokens[i];
+                if (tok.empty()) { bars_valid = false; break; }
+                for (char c : tok) {
+                  if (!isdigit(static_cast<unsigned char>(c))) { bars_valid = false; break; }
+                }
+                if (!bars_valid) break;
+                int v = atoi(tok.c_str());
+                if (v < 0 || v > 100) { bars_valid = false; break; }
+                parsed_bars[i] = v;
+              }
+            }
+          }
+          if (!bars_valid) ok = false;
+
+          id(data_ok) = ok;
+          if (!ok) {
+            id(needs_redraw) = false;
+            ESP_LOGW("dashboard", "Datensatz unvollstaendig/ungueltig -- Refresh wird verschoben.");
+          } else {
+            id(data_ready_this_boot) = true;
+            ESP_LOGD("dashboard", "Datensatz vollstaendig und gueltig.");
+
+            auto t = id(rtc_time).now();
+
+            bool partlycloudy_rainy = (id(ha_condition).state == "partlycloudy") &&
+                                       (id(ha_precip_prob).state > 30.0f);
+
+            char bars_buf[64];
+            int pos = 0;
+            for (int i = 0; i < 12; i++) {
+              pos += snprintf(bars_buf + pos, sizeof(bars_buf) - pos, "%s%d", i == 0 ? "" : ",", parsed_bars[i]);
+            }
+
+            char buf[400];
+            snprintf(buf, sizeof(buf), "%04d-%02d-%02d|%s|%d|%.0f|%.0f|%.0f|%.1f|%.0f|%s|%d|%s|rev3",
+                      t.year, t.month, t.day_of_month,
+                      id(ha_condition).state.c_str(),
+                      (int) partlycloudy_rainy,
+                      roundf(id(ha_temp_current).state),
+                      roundf(id(ha_temp_max).state),
+                      roundf(id(ha_temp_min).state),
+                      id(ha_precip_sum).state,
+                      roundf(id(ha_precip_prob).state),
+                      id(ha_umbrella_needed).state.c_str(),
+                      (int) raw_start_hour,
+                      bars_buf);
+            std::string snapshot(buf);
+
+            uint32_t hash = 2166136261u;
+            for (unsigned char ch : snapshot) {
+              hash ^= ch;
+              hash *= 16777619u;
+            }
+
+            if (!id(run_refresh_job).is_running() && !id(pending_valid_job)) {
+              id(target_hash) = id(last_snapshot_hash);
+            }
+            bool must_redraw = (hash != id(target_hash)) || !id(panel_confirmed);
+            if (must_redraw) {
+              ESP_LOGD("dashboard", "Daten geaendert oder Panel unbestaetigt (%s) -- Refresh wird vorgemerkt.", snapshot.c_str());
+              id(needs_redraw) = true;
+              id(target_hash) = hash;
+              id(staged_condition) = id(ha_condition).state;
+              id(staged_umbrella) = id(ha_umbrella_needed).state;
+              id(staged_temp_current) = id(ha_temp_current).state;
+              id(staged_temp_max) = id(ha_temp_max).state;
+              id(staged_temp_min) = id(ha_temp_min).state;
+              id(staged_precip_sum) = id(ha_precip_sum).state;
+              id(staged_precip_prob) = id(ha_precip_prob).state;
+              id(staged_start_hour) = (int) raw_start_hour;
+              id(staged_year) = t.year;
+              id(staged_month) = t.month;
+              id(staged_day) = t.day_of_month;
+              id(staged_weekday) = t.day_of_week;
+              id(staged_bars) = parsed_bars;
+              id(staged_hash) = hash;
+            } else {
+              ESP_LOGD("dashboard", "Keine Aenderung seit letztem erfolgreichen Refresh.");
+              id(needs_redraw) = false;
+            }
+          }
+      - if:
+          condition:
+            lambda: 'return id(needs_redraw);'
+          then:
+            - if:
+                condition:
+                  lambda: 'return id(run_refresh_job).is_running();'
+                then:
+                  # Ein Refresh (z.B. die Fehleranzeige beim Boot) läuft
+                  # bereits -- nicht gegenlaufend dasselbe Panel ansprechen,
+                  # sondern vormerken. run_refresh_job verarbeitet diesen
+                  # Datensatz selbst am Ende seiner Sequenz.
+                  - logger.log: "Refresh laeuft bereits -- neuer Datensatz vorgemerkt."
+                  - lambda: 'id(pending_valid_job) = true;'
+                else:
+                  - logger.log: "Starte Display-Refresh."
+                  - script.execute:
+                      id: run_refresh_job
+                      fallback: false
+          else:
+            - if:
+                condition:
+                  lambda: 'return !id(maintenance_mode) && !id(refresh_in_progress) && !id(run_refresh_job).is_running();'
+                then:
+                  - logger.log: "Gehe schlafen."
+                  - deep_sleep.enter: deep_sleep_1
+                else:
+                  - logger.log: "Wartungsmodus aktiv oder Refresh laeuft -- bleibe wach fuer OTA."
+
+# OTA-Firmware-Update (Over-The-Air)
+ota:
+  - platform: esphome
+    encryption:
+
+# WLAN-Einstellungen
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "reTerminal-E1002"
+    password: !secret wifi_ap_password
+
+captive_portal:
+
+# ePaper-Display (7,5" Farbe, 800x480)
+
+display:
+  - platform: epaper_spi
+    id: epaper_display
+    model: Seeed-reTerminal-E1002
+    update_interval: never
+    # Zeigt bei show_fallback_screen nur eine neutrale "keine Daten"-Anzeige
+    # (erster Boot ohne gültige Anzeige, siehe on_boot), sonst das normale
+    # Dashboard aus dem eingefrorenen Snapshot (snapshot_*) -- nicht live aus
+    # HA-Entitäten/RTC, damit Hash und gezeichnetes Bild immer übereinstimmen.
+    # Fehlende/nicht gemappte Wetterzustände zeigen das "exceptional"-
+    # Sammelsymbol; Rechtecke mit abgerundeten Ecken gibt es in ESPHome
+    # nicht nativ, daher der Aufbau aus Rechteck + 4 Kreisen.
+    lambda: |-
+      const auto BLACK  = Color(23,  23,  23,  0);
+      const auto WHITE  = Color(252, 251, 246, 0);
+      const auto RED    = Color(182, 41,  41,  0);
+      const auto GREEN  = Color(37,  130, 61,  0);
+      const auto BLUE   = Color(34,  102, 171, 0);
+      const auto YELLOW = Color(233, 185, 41,  0);
+
+      if (id(show_fallback_screen)) {
+        it.fill(WHITE);
+        it.printf(400, 220, id(font_weather), BLACK, TextAlign::CENTER, "Keine aktuellen Wetterdaten");
+        it.printf(400, 250, id(font_small), BLACK, TextAlign::CENTER, "Verbindung wird wiederhergestellt ...");
+        return;
+      }
+
+      auto filled_rounded_rect = [&](int x, int y, int w, int h, int r, Color color) {
+        it.filled_rectangle(x + r, y, w - 2 * r, h, color);
+        it.filled_rectangle(x, y + r, w, h - 2 * r, color);
+        it.filled_circle(x + r, y + r, r, color);
+        it.filled_circle(x + w - r - 1, y + r, r, color);
+        it.filled_circle(x + r, y + h - r - 1, r, color);
+        it.filled_circle(x + w - r - 1, y + h - r - 1, r, color);
+      };
+      auto rounded_rect_outline = [&](int x, int y, int w, int h, int r, int t, Color color) {
+        filled_rounded_rect(x, y, w, h, r, color);
+        filled_rounded_rect(x + t, y + t, w - 2 * t, h - 2 * t, r - t, WHITE);
+      };
+
+      static const char *wochentage[8] = {
+        "", "SONNTAG", "MONTAG", "DIENSTAG", "MITTWOCH",
+        "DONNERSTAG", "FREITAG", "SAMSTAG"
+      };
+      static const char *monate[13] = {
+        "", "Januar", "Februar", "März", "April", "Mai", "Juni",
+        "Juli", "August", "September", "Oktober", "November", "Dezember"
+      };
+
+      int wd = id(snapshot_weekday);
+      int mo = id(snapshot_month);
+
+      std::string cond = id(snapshot_condition);
+      image::Image *icon = id(icon_exceptional);
+      std::string beschreibung = "Unbekannt";
+
+      if (cond == "sunny")            { icon = id(icon_sunny);            beschreibung = "Sonnig"; }
+      else if (cond == "clear-night") { icon = id(icon_clear_night);      beschreibung = "Klarer Himmel"; }
+      else if (cond == "partlycloudy") {
+        if (id(snapshot_precip_prob) > 30.0f) {
+          icon = id(icon_partlycloudy_rainy);
+          beschreibung = "Bewölkt mit Schauern";
+        } else {
+          icon = id(icon_partlycloudy);
+          beschreibung = "Teilweise bewölkt";
+        }
+      }
+      else if (cond == "cloudy")      { icon = id(icon_cloudy);           beschreibung = "Bewölkt"; }
+      else if (cond == "fog")         { icon = id(icon_fog);              beschreibung = "Neblig"; }
+      else if (cond == "rainy")       { icon = id(icon_rainy);            beschreibung = "Leichter Regen"; }
+      else if (cond == "pouring")     { icon = id(icon_pouring);          beschreibung = "Starker Regen"; }
+      else if (cond == "lightning")   { icon = id(icon_lightning);        beschreibung = "Gewitter"; }
+      else if (cond == "lightning-rainy") { icon = id(icon_lightning_rainy); beschreibung = "Gewitter mit Regen"; }
+      else if (cond == "snowy")       { icon = id(icon_snowy);            beschreibung = "Schnee"; }
+      else if (cond == "snowy-rainy") { icon = id(icon_snowy_rainy);      beschreibung = "Schneeregen"; }
+      else if (cond == "hail")        { icon = id(icon_hail);             beschreibung = "Hagel"; }
+      else if (cond == "windy")       { icon = id(icon_windy);            beschreibung = "Windig"; }
+      else if (cond == "windy-variant") { icon = id(icon_windy_variant); beschreibung = "Windig, bewölkt"; }
+      else if (cond == "exceptional") { icon = id(icon_exceptional);      beschreibung = "Extremwetter"; }
+
+      std::string umbrella_state = id(snapshot_umbrella);
+      Color umbrella_color = YELLOW;
+      if (umbrella_state == "ja") {
+        umbrella_color = RED;
+      } else if (umbrella_state == "nein") {
+        umbrella_color = GREEN;
+      }
+
+      it.printf(30, 22, id(font_label), BLACK, "%s", wochentage[wd]);
+      it.printf(30, 40, id(font_date), BLACK, "%02d. %s", id(snapshot_day), monate[mo]);
+      it.printf(770, 22, id(font_label), BLACK, TextAlign::TOP_RIGHT, "OBERHAUSEN");
+
+      rounded_rect_outline(30, 105, 450, 204, 16, 2, BLACK);
+      it.printf(46, 121, id(font_label), BLACK, "WETTER HEUTE");
+
+      it.printf(46, 138, id(font_temperature), BLACK, "%.0f°", id(snapshot_temp_current));
+
+      it.image(306, 132, icon, ImageAlign::TOP_LEFT);
+
+      it.printf(46, 248, id(font_weather), BLACK, "%s", beschreibung.c_str());
+
+      it.printf(46, 272, id(font_small), BLACK, "↑%.0f°  ↓%.0f°",
+                id(snapshot_temp_max), id(snapshot_temp_min));
+
+      filled_rounded_rect(496, 105, 274, 204, 18, umbrella_color);
+      it.image(558, 132, id(icon_umbrella), ImageAlign::TOP_LEFT);
+
+      it.printf(46, 346, id(font_label), BLACK, "NIEDERSCHLAG NÄCHSTE 12H");
+
+      char buf[32];
+      snprintf(buf, sizeof(buf), "%.1f mm · %.0f %%",
+               id(snapshot_precip_sum), id(snapshot_precip_prob));
+      it.printf(754, 346, id(font_precipitation), BLACK, TextAlign::TOP_RIGHT, "%s", buf);
+
+      {
+        const int bars = 12;
+        const int chart_x = 46, chart_y = 376, chart_w = 708, chart_h = 54;
+        const int bar_gap = 6;
+        const int bar_w = (chart_w - bar_gap * (bars - 1)) / bars;
+        int start_hour = id(snapshot_start_hour);
+
+        for (int i = 0; i < bars; i++) {
+          int wert = id(precip_bar_values)[i];
+          if (wert < 0) wert = 0;
+          if (wert > 100) wert = 100;
+          int h = (wert * chart_h) / 100;
+          int x = chart_x + i * (bar_w + bar_gap);
+          int y = chart_y + (chart_h - h);
+          if (h > 0) {
+            int rr = std::min({6, h / 2, bar_w / 2});
+            if (rr > 0) {
+              it.filled_rectangle(x, y + rr, bar_w, h - rr, BLUE);
+              it.filled_rectangle(x + rr, y, bar_w - 2 * rr, rr, BLUE);
+              it.filled_circle(x + rr, y + rr, rr, BLUE);
+              it.filled_circle(x + bar_w - rr - 1, y + rr, rr, BLUE);
+            } else {
+              it.filled_rectangle(x, y, bar_w, h, BLUE);
+            }
+          } else {
+            it.rectangle(x, chart_y + chart_h - 1, bar_w, 1, BLACK);
+          }
+
+          int stunde = (start_hour + i) % 24;
+          snprintf(buf, sizeof(buf), "%02d:00", stunde);
+          it.printf(x + bar_w / 2, chart_y + chart_h + 8, id(font_small), BLACK,
+                    TextAlign::TOP_CENTER, "%s", buf);
+        }
+      }
+
+# Periodische Batteriemessung während des Wartungsmodus (OTA-Sessions können
+# deutlich länger als ein normaler 90s-Wachzyklus dauern). Außerhalb des
+# Wartungsmodus bleibt diese Messschaltung aus -- der einmalige on_boot-Wert
+# genügt für einen kurzen Wachzyklus.
+interval:
+  - interval: 60s
+    then:
+      - if:
+          condition:
+            lambda: 'return id(maintenance_mode);'
+          then:
+            - script.execute: measure_battery
+
+# Deep Sleep: das Gerät wacht für run_duration auf, aktualisiert Sensoren
+# und Display und schläft danach wieder. Die rechte grüne KEY0-Taste
+# (GPIO3) weckt es jederzeit manuell. Ein vollständiger Refresh des
+# Farb-ePaper dauert 25-40s -- run_duration muss das überschreiten.
+
+deep_sleep:
+  id: deep_sleep_1
+  run_duration: 90s
+  sleep_duration: 15min
+  # ESP32-S3 unterstützt nur ext1-Wakeup (ext0 nicht verfügbar)
+  esp32_ext1_wakeup:
+    pins:
+      - number: GPIO3
+        allow_other_uses: true
+        mode: INPUT_PULLUP
+    mode: ANY_LOW
+
+# secrets.yaml (diese Datei neben der Konfiguration anlegen):
+# wifi_ssid: "Deine WLAN-SSID"
+# wifi_password: "Dein WLAN-Passwort"
+# wifi_ap_password: "starkes-Passwort-wählen"   # für den wifi: ap: Fallback-Hotspot
+# api_encryption_key: "erzeugen mit: openssl rand -base64 32"
+# Hinweis: ota: encryption: (oben) nutzt denselben api_encryption_key --
+# ein separates ota_password-Secret gibt es seit verschlüsseltem OTA
+# (ESPHome 2026.9.0) nicht mehr.
