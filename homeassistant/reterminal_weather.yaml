@@ -5,6 +5,8 @@
 # `platform: homeassistant` erwartet. Bestehende, produktiv genutzte
 # Definition von Oliver — unverändert übernommen (Trigger: alle 30 Minuten,
 # bei HA-Start, und bei einem manuellen Event für einen Sofort-Refresh).
+# Die Startstunde selbst liest die ESPHome-YAML aus dem Attribut start_hour
+# des Balken-Sensors unten -- kein eigener Sensor dafür nötig.
 #
 # Einbinden über `packages:` in der configuration.yaml:
 #
@@ -73,8 +75,3 @@ template:
         state: >-
           {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
           {{ 'ja' if (fc[:12] | map(attribute='precipitation_probability') | map('int', 0) | max) > 30 else 'nein' }}
-      - name: "reTerminal Niederschlag Startstunde"
-        unique_id: reterminal_niederschlag_startstunde
-        state: >-
-          {% set fc = hourly_fc['weather.open_meteo_advanced_weather'].forecast %}
-          {{ as_datetime(fc[0].datetime).hour }}

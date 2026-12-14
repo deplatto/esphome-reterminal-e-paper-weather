@@ -52,11 +52,11 @@ monatelang auf einem Akku.
 
 ## Home Assistant einrichten
 
-Die YAML erwartet 9 Entitäten. 4 stammen direkt aus der
+Die YAML erwartet 8 Entitäten. 4 stammen direkt aus der
 [Open-Meteo-Advanced-Integration](https://github.com/m-l/ha-open-meteo-advanced)
 (über HACS installierbar: Repository hinzufügen, Kategorie „Integration“,
 danach als config-flow-Integration mit Koordinaten/Modell einrichten).
-Die übrigen 5 `reterminal_*`-Sensoren erzeugt das mitgelieferte Package
+Die übrigen 4 `reterminal_*`-Sensoren erzeugt das mitgelieferte Package
 `homeassistant/reterminal_weather.yaml`.
 
 | Entity | Quelle | Typ / Format |
@@ -69,7 +69,10 @@ Die übrigen 5 `reterminal_*`-Sensoren erzeugt das mitgelieferte Package
 | `sensor.reterminal_niederschlagswahrscheinlichkeit_max_12h` | Package | float, % |
 | `sensor.reterminal_niederschlagswahrscheinlichkeit_balken` | Package | State: CSV mit genau 12 Ganzzahlen 0–100 (z. B. `"0,5,10,..."`), mit Nullen aufgefüllt falls die Vorhersage kürzer ist. Attribut `start_hour`: Ganzzahl 0–23 |
 | `sensor.reterminal_regenschirm_noetig` | Package | State exakt `"ja"` oder `"nein"` (Schwelle: max. Niederschlagswahrscheinlichkeit > 30 % in den nächsten 12 h) |
-| `sensor.reterminal_niederschlag_startstunde` | Package | int, 0–23 |
+
+Hinweis: Die Startstunde selbst wird nicht als eigener Sensor geführt,
+sondern aus dem Attribut `start_hour` von
+`sensor.reterminal_niederschlagswahrscheinlichkeit_balken` gelesen.
 
 Einbindung des Packages in `configuration.yaml`:
 
