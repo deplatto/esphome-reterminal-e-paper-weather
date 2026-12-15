@@ -7,11 +7,15 @@
 substitutions:
   device_name: reterminal-e1002
   friendly_name: "reTerminal_E1002"
+  # Nur Beschriftung: wird oben rechts auf dem Display angezeigt. Der Ort
+  # der Wetterdaten kommt aus den Koordinaten der Open-Meteo-Integration
+  # in Home Assistant, nicht aus diesem Wert.
   location_name: "OBERHAUSEN"
 
-  # Home-Assistant-Entity-IDs. Für einen anderen Ort / andere Entitäten
-  # genügt es, nur diesen Block anzupassen (siehe README, Abschnitt
-  # "Home Assistant einrichten").
+  # Home-Assistant-Entity-IDs. Haben deine Entitäten andere IDs, passe sie
+  # hier an. entity_weather muss zusätzlich im HA-Package
+  # homeassistant/reterminal_weather.yaml ersetzt werden (siehe README,
+  # Abschnitt "Home Assistant einrichten").
   entity_weather: "weather.open_meteo_advanced_weather"
   entity_temp_current: "sensor.open_meteo_advanced_temperature_current"
   entity_temp_max: "sensor.open_meteo_advanced_temperature_max_daily"
