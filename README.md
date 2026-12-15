@@ -155,10 +155,13 @@ homeassistant:
 
 ### 1. ESPHome installieren
 
-Du brauchst ESPHome in mindestens Version 2026.11.2. Die ESPHome-Doku
-weist aktuell zusätzlich auf ein kritisches Sicherheitsupdate hin
-(2026.11.3 oder neuer, Stand der Doku-Seite beim Erstellen dieser
-Anleitung). Nimm daher die aktuelle Version.
+Du brauchst ESPHome in mindestens Version 2026.11.2. Es gibt zusätzlich
+ein bestätigtes kritisches Sicherheitsupdate auf 2026.11.3 (behebt eine
+Schwachstelle in der `orjson`-Bibliothek des ESPHome Device Builders;
+bereits geflashte Geräte selbst sind laut Advisory nicht betroffen, nur
+der Builder/die Entwicklungsumgebung) — siehe
+[ESPHome-Blog](https://esphome.io/blog/2026/12/11/critical-security-update-in-esphome-2026-11-3/).
+Nimm daher mindestens 2026.11.3.
 
 - **Home Assistant (Add-on bzw. App „ESPHome Device Builder“):**
   installieren über den Add-on-Store von Home Assistant. Updates erscheinen
@@ -190,10 +193,13 @@ Die erste Installation muss per Kabel erfolgen. Danach geht es per WLAN.
 
 1. Das Gerät mit einem USB-C-Datenkabel an den Rechner anschließen, auf dem
    der Browser (bzw. `esphome`) läuft. Der Netzschalter auf der Rückseite
-   muss auf ON stehen. Ein reines Ladekabel ohne Datenleitungen genügt nicht.
+   muss auf ON stehen ([Seeed-Wiki](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/)).
+   Ein reines Ladekabel ohne Datenleitungen genügt nicht.
 2. Das Board hat eine CH340K-USB-UART-Brücke. Es muss als serieller Port
-   erkannt werden (unter Windows als COM-Port). Unter macOS ist laut
-   Seeed-Wiki ggf. der CH340-Treiber nötig.
+   erkannt werden (unter Windows als COM-Port). Unter macOS ist der
+   WCH-CH34x-Treiber nötig (`CH34xVCPDriver.pkg`), danach ggf. unter
+   Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen →
+   Treiber-Erweiterungen aktivieren ([Seeed-Wiki](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/)).
 3. Das Gerät muss wach sein. Laut Seeed-Wiki lässt sich ein schlafendes Gerät
    nicht flashen: Wird kein Flash-Fortschritt angezeigt, die grüne Taste
    oben (KEY0) drücken und erneut versuchen. Ob zusätzlich ein spezieller
@@ -203,11 +209,13 @@ Die erste Installation muss per Kabel erfolgen. Danach geht es per WLAN.
 4. Flashen:
    - **Device Builder (Add-on):** Device anlegen (z. B. „Import from File“ mit
      der YAML), dann „Install“ → „Plug into this computer“
-     und den Port wählen. Das nutzt WebSerial und braucht Chrome, Edge oder
-     Firefox. Ist HA nur per `http://` erreichbar, kann der Browser WebSerial
-     verweigern (Browser-Einschränkung, hier nicht gegen die Doku
-     geprüft). Dann „Manual download“ wählen und die Datei mit
-     [ESPHome Web](https://web.esphome.io) flashen.
+     und den Port wählen. Das nutzt WebSerial, das nur in einem sicheren
+     Kontext (HTTPS oder `localhost`) funktioniert — ein Browser-Limit, keine
+     ESPHome-Einstellung. Ist HA nur per `http://` erreichbar, bietet der
+     Device Builder WebSerial gar nicht erst an und verweist automatisch auf
+     [ESPHome Web](https://web.esphome.io) (das immer über HTTPS läuft); dort
+     „Manual download“ wählen und die heruntergeladene Datei direkt mit
+     ESPHome Web flashen.
    - **Kommandozeile:** `esphome run esphome-reterminal-e1002.yaml`, dann
      den USB-Port wählen.
    - Der erste Build dauert mehrere Minuten, weil Toolchain und Schriften
@@ -230,11 +238,16 @@ Einschränkungen:
   mit deinem WLAN und lässt sich nicht mit deinem Key in HA einbinden. Als
   Quelle für ein produktives Gerät taugt das Artefakt nicht. Es dient nur
   zum Prüfen, ob Hardware und Flash-Weg funktionieren.
-- **Offen:** Ob ESPHome Web genau diese `firmware.factory.bin` ohne
-  Besonderheiten annimmt, steht in der ESPHome-Doku nur allgemein ("die
-  heruntergeladene Binärdatei"). Der Weg wurde hier nicht auf einem Gerät
-  getestet. Ein Weg für eigene Zugangsdaten ohne lokalen Build existiert
-  nicht, da WLAN-Daten und Key beim Kompilieren eingebacken werden.
+- **Offen:** Ob ESPHome Web diese konkrete, von der CI gebaute
+  `firmware.factory.bin` ohne Besonderheiten annimmt, ist nicht auf einem
+  Gerät getestet. Das "Factory"-Format (enthält Bootloader und
+  Partitionstabelle, im Unterschied zu `firmware.ota.bin`) ist laut
+  mehreren Community-Anleitungen (u. a. Home Assistant Community Forum)
+  der richtige Weg für ein noch leeres/unbespieltes Gerät über
+  "Manual download" in ESPHome Web — eine eindeutige Aussage dazu in der
+  offiziellen ESPHome-Doku wurde hier nicht gefunden. Ein Weg für eigene
+  Zugangsdaten ohne lokalen Build existiert nicht, da WLAN-Daten und Key
+  beim Kompilieren eingebacken werden.
 
 ### 4. Gerät in Home Assistant hinzufügen
 
