@@ -494,11 +494,7 @@ font:
   - file: "gfonts://Inter@700"
     id: font_label
     size: 15
-    # bpp 4 statt 1: Kantenglaettung gegen luecken-/sprenkelhafte Striche bei
-    # dieser kleinen Fettschrift (vgl. Issue zu geloecherten Buchstaben).
-    # Vergroessert die eingebetteten Font-Bitmaps etwas -- bei knappem
-    # Flash-Speicher im Blick behalten.
-    bpp: 4
+    bpp: 1
     glyphs: [' ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789']
   - file: "gfonts://Inter@400"
     id: font_small
