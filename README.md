@@ -221,34 +221,6 @@ Die erste Installation muss per Kabel erfolgen. Danach geht es per WLAN.
    - Der erste Build dauert mehrere Minuten, weil Toolchain und Schriften
      geladen werden.
 
-#### Alternative: fertige Firmware aus der CI
-
-Der CI-Workflow (`.github/workflows/esphome.yml`) baut bei Änderungen die
-Firmware und lädt `firmware.factory.bin` 14 Tage lang als Artefakt hoch
-(GitHub → Actions → Lauf → Artifacts, Anmeldung bei GitHub nötig). Das
-Artefakt ist ein ZIP. Mit dem dort enthaltenen `firmware.factory.bin` kann
-man ohne lokalen Build per [ESPHome Web](https://web.esphome.io)
-flashen: Gerät verbinden, „Connect“, Port wählen, „Install“ und die Datei
-auswählen. Die Datei wird laut ESPHome-FAQ lokal im Browser verarbeitet.
-
-Einschränkungen:
-
-- Die CI baut mit den Dummy-Werten aus dem Workflow (`ci-dummy-ssid`, ein
-  festes Dummy-API-Key). Eine so geflashte Firmware verbindet sich nicht
-  mit deinem WLAN und lässt sich nicht mit deinem Key in HA einbinden. Als
-  Quelle für ein produktives Gerät taugt das Artefakt nicht. Es dient nur
-  zum Prüfen, ob Hardware und Flash-Weg funktionieren.
-- **Offen:** Ob ESPHome Web diese konkrete, von der CI gebaute
-  `firmware.factory.bin` ohne Besonderheiten annimmt, ist nicht auf einem
-  Gerät getestet. Das "Factory"-Format (enthält Bootloader und
-  Partitionstabelle, im Unterschied zu `firmware.ota.bin`) ist laut
-  mehreren Community-Anleitungen (u. a. Home Assistant Community Forum)
-  der richtige Weg für ein noch leeres/unbespieltes Gerät über
-  "Manual download" in ESPHome Web — eine eindeutige Aussage dazu in der
-  offiziellen ESPHome-Doku wurde hier nicht gefunden. Ein Weg für eigene
-  Zugangsdaten ohne lokalen Build existiert nicht, da WLAN-Daten und Key
-  beim Kompilieren eingebacken werden.
-
 ### 4. Gerät in Home Assistant hinzufügen
 
 1. Nach dem Flash startet das Gerät, verbindet sich mit dem WLAN und holt
