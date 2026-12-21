@@ -465,6 +465,11 @@ esp32:
   # groessere OTA-Partitionen -- Luft fuer neue Icons/Features statt ein
   # staendiges Nachoptimieren der eingebetteten Assets.
   flash_size: 32MB
+  advanced:
+    # Von ESPHome fuer OTA mit >16MB Flash zwingend verlangt (32-Bit-
+    # Partitionsoffsets). Als "experimental" markiert, aber der
+    # dokumentierte, vorgesehene Weg fuer diese Flash-Groesse.
+    enable_idf_experimental_features: true
 
 # Serielles Logging aktivieren. Die reTerminal-E-Serie hat eine CH340K-
 # USB-UART-Brücke auf UART0; der ESP32-S3-Standardlogger über USB_CDC
