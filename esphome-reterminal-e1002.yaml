@@ -459,17 +459,14 @@ esp32:
   board: esp32-s3-devkitc-1
   framework:
     type: arduino
-  # Das reTerminal E1002 hat 32MB Flash (Seeed-Spec), ESPHome nimmt ohne
+  # Das reTerminal E1002 hat laut Seeed-Spec 32MB Flash, ESPHome nimmt ohne
   # diese Angabe aber nur 4MB an und legt entsprechend winzige App-
-  # Partitionen an (zuletzt ~2% frei). Mit 32MB generiert ESPHome deutlich
-  # groessere OTA-Partitionen -- Luft fuer neue Icons/Features statt ein
-  # staendiges Nachoptimieren der eingebetteten Assets.
-  flash_size: 32MB
-  advanced:
-    # Von ESPHome fuer OTA mit >16MB Flash zwingend verlangt (32-Bit-
-    # Partitionsoffsets). Als "experimental" markiert, aber der
-    # dokumentierte, vorgesehene Weg fuer diese Flash-Groesse.
-    enable_idf_experimental_features: true
+  # Partitionen an (zuletzt ~2% frei). 16MB statt der vollen 32MB, weil
+  # ESPHome fuer OTA mit >16MB Flash zusaetzlich enable_idf_experimental_
+  # features verlangt -- das ist beim hier genutzten Arduino-Framework
+  # aber nicht verfuegbar (nur fuer ESP-IDF). 16MB bleibt darunter und
+  # vervierfacht die OTA-Partitionen trotzdem gegenueber dem 4MB-Default.
+  flash_size: 16MB
 
 # Serielles Logging aktivieren. Die reTerminal-E-Serie hat eine CH340K-
 # USB-UART-Brücke auf UART0; der ESP32-S3-Standardlogger über USB_CDC
