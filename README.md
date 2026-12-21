@@ -98,6 +98,9 @@ homeassistant:
 3. Mit dem ESPHome Device Builder / `esphome run esphome-reterminal-e1002.yaml`
    flashen (min. ESPHome 2026.11.2 nötig).
 
+Eine bebilderte Schritt-für-Schritt-Anleitung zur kompletten Einrichtung (Open-Meteo Advanced, HA-Package, Upload der Dateien über den ESPHome Device Builder, Flash und Fehlersuche bei fehlendem Redraw) steht unter
+[`docs/einrichtung-schritt-fuer-schritt.md`](docs/einrichtung-schritt-fuer-schritt.md).
+
 ## Galerie
 
 Renderings des Dashboards mit unterschiedlichen Wetterlagen, Jahreszeiten
@@ -137,7 +140,9 @@ abhängig von WLAN-Signalqualität und Redraw-Häufigkeit.
 ├── tools/
 │   └── optimize_icons.py           # Icon-Pipeline (images/ -> images_optimized/)
 ├── docs/
-│   └── screenshot-*.webp           # Dashboard-Renderings (Galerie, siehe oben)
+│   ├── screenshot-*.webp           # Dashboard-Renderings (Galerie, siehe oben)
+│   ├── einrichtung-schritt-fuer-schritt.md  # Bebilderte Setup-Anleitung
+│   └── installation-screenshots/   # Screenshots zur Anleitung
 └── .github/
     ├── workflows/
     │   ├── esphome.yml             # CI: esphome config + compile
