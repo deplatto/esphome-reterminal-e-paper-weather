@@ -13,7 +13,8 @@ stehen noch aus, siehe Abschnitt "Akkulaufzeit".
 - Aktuelle Temperatur, Tages-Min/Max, Niederschlagssumme & -wahrscheinlichkeit
   (12 h-Balkendiagramm) aus Home-Assistant-Sensoren (Open-Meteo-Integration)
 - Wetter-Icon passend zur HA-Wetterbedingung, inkl. Tag/Nacht-Unterscheidung
-  bei "teilweise bewölkt" (19 Icons, `images_optimized/` als eingebettete,
+  bei "teilweise bewölkt", sowie ein blasses Schirm-Icon statt des kräftigen
+  weißen, wenn kein Regenschirm nötig ist (20 Icons, `images_optimized/` als eingebettete,
   vorkomprimierte RGB565-Assets)
 - Datum über eine PCF8563-RTC (bleibt im Deep Sleep genau)
 - Lokale Temperatur/Luftfeuchtigkeit zusätzlich per Onboard-SHT4x-Sensor
