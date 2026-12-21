@@ -38,7 +38,7 @@ Dafür wird das Filebrowser-Add-on gebraucht. Wichtig: `/homeassistant/` im Cont
 
 ![Filebrowser, Wurzelverzeichnis](installation-screenshots/07-filebrowser-wurzel.jpg)
 
-Unter `/homeassistant/packages/` eine neue Datei `reterminal_weather.yaml` anlegen und den Inhalt aus `homeassistant/reterminal_weather.yaml` im Repository einfügen. Schneller geht es mit dem Upload-Button des Filebrowsers: damit lässt sich die Datei direkt aus dem lokal heruntergeladenen Repository hochladen, ohne den Inhalt per Hand reinzukopieren.
+Im Repository liegt die Datei unter `homeassistant/reterminal_weather.yaml`. Sie muss auf dem HA-Server unter `/homeassistant/packages/reterminal_weather.yaml` landen (gleicher Dateiname, anderer Ordner). Am schnellsten geht das über den Upload-Button des Filebrowsers: im Ordner `/homeassistant/packages/` die lokale Datei `homeassistant/reterminal_weather.yaml` aus dem heruntergeladenen Repository hochladen. Alternativ lässt sich im Filebrowser auch eine neue, leere Datei `reterminal_weather.yaml` anlegen und ihr Inhalt von Hand aus der Repository-Datei einfügen.
 
 ![Package-Datei mit Inhalt](installation-screenshots/08-package-datei-inhalt.jpg)
 
