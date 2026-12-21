@@ -305,6 +305,9 @@ OTA-Updates funktionieren nur im Wachzustand. Dafür gibt es den Wartungsmodus:
 | OTA-Update schlägt fehl oder Gerät nicht erreichbar | Gerät im Deep Sleep; Wartungsmodus nicht aktiv; kein mDNS | KEY0, dann KEY1 (siehe "Updates einspielen"). Bei fehlendem mDNS die IP-Adresse statt `.local` verwenden, sonst per USB flashen |
 | Flash per USB startet nicht | Kein Datenkabel, Netzschalter aus, Gerät schläft, Treiber fehlt | Kabel/Schalter prüfen, KEY0 drücken, unter macOS CH340-Treiber installieren. Boot-Modus: offen, siehe Setup |
 
+Eine bebilderte Schritt-für-Schritt-Anleitung zur kompletten Einrichtung (Open-Meteo Advanced, HA-Package, Upload der Dateien über den ESPHome Device Builder, Flash und Fehlersuche bei fehlendem Redraw) steht unter
+[`docs/einrichtung-schritt-fuer-schritt.md`](docs/einrichtung-schritt-fuer-schritt.md).
+
 ## Galerie
 
 Renderings des Dashboards mit unterschiedlichen Wetterlagen, Jahreszeiten
@@ -344,7 +347,9 @@ abhängig von WLAN-Signalqualität und Redraw-Häufigkeit.
 ├── tools/
 │   └── optimize_icons.py           # Icon-Pipeline (images/ -> images_optimized/)
 ├── docs/
-│   └── screenshot-*.webp           # Dashboard-Renderings (Galerie, siehe oben)
+│   ├── screenshot-*.webp           # Dashboard-Renderings (Galerie, siehe oben)
+│   ├── einrichtung-schritt-fuer-schritt.md  # Bebilderte Setup-Anleitung
+│   └── installation-screenshots/   # Screenshots zur Anleitung
 └── .github/
     ├── workflows/
     │   ├── esphome.yml             # CI: esphome config + compile
