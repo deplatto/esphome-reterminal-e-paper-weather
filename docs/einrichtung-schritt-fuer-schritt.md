@@ -1,12 +1,14 @@
 # reTerminal E1002 mit esphome-reterminal-e-paper-weather einrichten
 
-Anleitung für das Projekt [esphome-reterminal-e-paper-weather](https://github.com/deplatto/esphome-reterminal-e-paper-weather) auf einem Seeed reTerminal E1002, mit Home Assistant als separatem Server im lokalen Netz. Geflasht wird über die ESPHome-Device-Builder-Erweiterung in Home Assistant, das Terminal hängt dafür per USB am HA-Server.
+Anleitung für das Projekt [esphome-reterminal-e-paper-weather](https://github.com/deplatto/esphome-reterminal-e-paper-weather) auf einem Seeed reTerminal E1002, mit Home Assistant als separatem Server im lokalen Netz. Geflasht wird über die ESPHome-Device-Builder-Erweiterung in Home Assistant, das Terminal hängt dafür per USB am HA-Server. Der Netzschalter auf der Rückseite des Geräts muss dabei auf ON stehen, und es braucht ein echtes Datenkabel – ein reines Ladekabel reicht nicht.
+
+Von dem Repository werden im Verlauf mehrere Dateien gebraucht (Package-YAML, Haupt-YAML, Icons, `secrets.yaml.example`). Am einfachsten lädst du es einmal komplett herunter: auf GitHub über den grünen Button „Code" → „Download ZIP", oder per `git clone https://github.com/deplatto/esphome-reterminal-e-paper-weather.git`.
 
 ## Teil A: Wetterdaten in Home Assistant
 
 ### Open-Meteo Advanced installieren
 
-Die Wetterdaten kommen über die Community-Integration "Open-Meteo Advanced", nicht über die eingebaute Open-Meteo-Integration. Im Marketplace danach suchen:
+Die Wetterdaten kommen über die Community-Integration "Open-Meteo Advanced", nicht über die eingebaute Open-Meteo-Integration. Solche Community-Integrationen laufen über HACS (Home Assistant Community Store); ist das noch nicht installiert, lässt es sich über Einstellungen → Add-ons → Add-on-Store nachrüsten. Mit installiertem HACS im Marketplace danach suchen:
 
 ![Marketplace-Suche nach Open-Meteo Advanced](installation-screenshots/01-marketplace-suche.jpg)
 
@@ -50,6 +52,8 @@ homeassistant:
     reterminal_weather: !include packages/reterminal_weather.yaml
 ```
 
+`configuration.yaml` liegt im selben Wurzelverzeichnis und lässt sich im Filebrowser direkt anklicken und bearbeiten, ganz ohne separates Editor-Add-on.
+
 Vor dem Neustart die Konfiguration prüfen (Einstellungen → Werkzeuge → YAML-Tab → Konfiguration prüfen):
 
 ![Konfiguration erfolgreich geprüft](installation-screenshots/09-konfiguration-geprueft.jpg)
@@ -70,7 +74,7 @@ Das Gerät funktioniert nur in einem 2,4-GHz-WLAN (laut Seeed-Wiki ist nur das v
 
 ### Dateien auf den HA-Server bringen
 
-Für den Build werden drei Dinge gebraucht: die 16 PNG-Icons aus `images_optimized/`, die Haupt-YAML `esphome-reterminal-e1002.yaml` und eine `secrets.yaml` (aus der mitgelieferten `secrets.yaml.example`) mit WLAN-Zugangsdaten und einem selbst generierten API-Verschlüsselungsschlüssel.
+Für den Build werden drei Dinge gebraucht: die 17 PNG-Icons aus `images_optimized/`, die Haupt-YAML `esphome-reterminal-e1002.yaml` und eine `secrets.yaml` (aus der mitgelieferten `secrets.yaml.example`) mit WLAN-Zugangsdaten und einem selbst generierten API-Verschlüsselungsschlüssel.
 
 Der Schlüssel ist für `api_encryption_key` in der `secrets.yaml` und muss 32 zufällige Byte, Base64-kodiert, sein. Unter Windows per PowerShell:
 
@@ -86,20 +90,39 @@ openssl rand -base64 32
 
 Den erzeugten Wert notieren: er wird später beim Hinzufügen des Geräts in Home Assistant nochmal gebraucht.
 
+`secrets.yaml.example` aus dem Repository zeigt, welche Felder die Datei braucht:
+
+```yaml
+wifi_ssid: "Deine WLAN-SSID"
+wifi_password: "Dein WLAN-Passwort"
+wifi_ap_password: "starkes-Passwort-wählen"   # Fallback-Hotspot
+api_encryption_key: "erzeugen mit: openssl rand -base64 32"
+```
+
+Die Beispielwerte durch die eigenen WLAN-Zugangsdaten und den erzeugten Schlüssel ersetzen, die Datei dann als `secrets.yaml` (ohne `.example`) speichern.
+
 Alle drei kommen über den Upload-Button des Filebrowsers auf den Server, kein Terminal nötig:
 
 ![Filebrowser, Wurzelverzeichnis](installation-screenshots/07-filebrowser-wurzel.jpg)
 
-1. Nach `/homeassistant/esphome/images_optimized/` navigieren (Ordner anlegen, falls er noch fehlt) und dort alle 16 PNGs aus `images_optimized/` auf einmal hochladen.
+1. Nach `/homeassistant/esphome/images_optimized/` navigieren (Ordner anlegen, falls er noch fehlt) und dort alle 17 PNGs aus `images_optimized/` auf einmal hochladen.
 2. Nach `/homeassistant/esphome/` wechseln und `esphome-reterminal-e1002.yaml` sowie die fertig ausgefüllte `secrets.yaml` hochladen.
 
-Nach dem Upload lohnt sich ein kurzer Blick auf die Dateigrößen im Filebrowser, damit beim Hochladen nichts abgeschnitten wurde.
+Nach dem Upload lohnt sich ein kurzer Blick auf die Dateigrößen im Filebrowser, damit beim Hochladen nichts abgeschnitten wurde. Der Ordner `/homeassistant/esphome/` sollte danach neben `images_optimized/` auch die Haupt-YAML und `secrets.yaml` zeigen:
+
+![Ordner esphome nach dem Upload](installation-screenshots/11-ordner-nach-upload.jpg)
+
+Und in `images_optimized/` alle 17 Icons:
+
+![Icon-Ordner mit allen 17 PNGs](installation-screenshots/12-icons-ordner.jpg)
 
 ### ESPHome Builder: Gerät importieren und flashen
 
 Sobald die YAML auf dem Server liegt, erkennt der ESPHome Builder das Gerät automatisch:
 
 ![Gerät im Device Builder](installation-screenshots/14-geraet-in-builder.jpg)
+
+Taucht es nach ein, zwei Minuten nicht von selbst auf, hilft meist ein Neuladen der Seite. Alternativ lässt sich ein neues Gerät manuell anlegen und dabei die vorhandene YAML-Datei als Konfiguration auswählen.
 
 Beim Klick auf "Installieren" fragt ESPHome, wie das Gerät angeschlossen ist. Da das reTerminal per USB am HA-Server selbst hängt (nicht am PC, auf dem der Browser läuft), ist die richtige Wahl "An den Home Assistant Server angeschlossen":
 
