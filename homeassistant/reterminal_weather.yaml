@@ -2,9 +2,10 @@
 # reTerminal-E1002-Wetter-Dashboard.
 #
 # Erzeugt die 4 Sensoren, die esphome-reterminal-e1002.yaml per
-# `platform: homeassistant` erwartet. Bestehende, produktiv genutzte
-# Definition von Oliver — unverändert übernommen (Trigger: alle 30 Minuten,
-# bei HA-Start, und bei einem manuellen Event für einen Sofort-Refresh).
+# `platform: homeassistant` erwartet. Trigger: alle 30 Minuten, bei
+# HA-Start und bei einem manuellen Event (reterminal_force_weather_refresh)
+# für einen Sofort-Refresh. Bis der erste Trigger gelaufen ist, sind die
+# Sensoren "unavailable".
 # Die Startstunde selbst liest die ESPHome-YAML aus dem Attribut start_hour
 # des Balken-Sensors unten -- kein eigener Sensor dafür nötig.
 #
@@ -21,6 +22,10 @@
 # Abschnitt "Home Assistant einrichten") liefert die Entity
 # weather.open_meteo_advanced_weather mit stündlicher Vorhersage
 # (weather.get_forecasts, type: hourly).
+#
+# Hat deine Weather-Entity eine andere ID, ersetze
+# weather.open_meteo_advanced_weather in dieser Datei überall (mehrere Stellen,
+# per Suchen/Ersetzen) und passe entity_weather in der ESPHome-YAML an.
 
 template:
   - triggers:
