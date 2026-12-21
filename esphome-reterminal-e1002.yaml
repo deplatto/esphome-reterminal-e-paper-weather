@@ -690,6 +690,16 @@ image:
     transparency: chroma_key
     resize: 150x150
     dither: NONE
+  - platform: file
+    # Blasses/"ausgeblichenes" Schirm-Icon fuer den Fall "kein Regenschirm
+    # noetig" (gruene Kachel) -- optisch bewusst unauffaelliger als das
+    # kraeftige weisse Icon bei Regenwarnung.
+    file: "images_optimized/umbrella-not-needed.png"
+    id: icon_umbrella_not_needed
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
 
 sensor:
   # Battery voltage (ADC on GPIO1).
@@ -1478,10 +1488,12 @@ display:
 
       std::string umbrella_state = id(snapshot_umbrella);
       Color umbrella_color = YELLOW;
+      image::Image *umbrella_icon = id(icon_umbrella);
       if (umbrella_state == "ja") {
         umbrella_color = RED;
       } else if (umbrella_state == "nein") {
         umbrella_color = GREEN;
+        umbrella_icon = id(icon_umbrella_not_needed);
       }
 
       it.printf(30, 22, id(font_label), BLACK, "%s", wochentage[wd]);
@@ -1525,7 +1537,7 @@ display:
                 (int) roundf(id(snapshot_temp_max)), (int) roundf(id(snapshot_temp_min)));
 
       filled_rounded_rect(496, 105, 274, 204, 18, umbrella_color);
-      it.image(558, 132, id(icon_umbrella), ImageAlign::TOP_LEFT);
+      it.image(558, 132, umbrella_icon, ImageAlign::TOP_LEFT);
 
       it.printf(46, 346, id(font_label), BLACK, "NIEDERSCHLAG NÄCHSTE 12H");
 
