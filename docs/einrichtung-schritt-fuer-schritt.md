@@ -32,13 +32,13 @@ Direkt danach liefert die neue Weather-Entity schon Daten:
 
 ### Package-Datei anlegen
 
-Die vier Sensoren, die das reTerminal am Ende anzeigt, kommen nicht direkt von Open-Meteo, sondern aus einem kleinen Template-Package (`reterminal_weather.yaml` aus dem Repository), das die stündliche Vorhersage per `weather.get_forecasts` abruft und daraus Balkenwerte, Niederschlagssumme und eine Regenschirm-Empfehlung berechnet.
+Die vier Sensoren, die das reTerminal am Ende anzeigt, kommen nicht direkt von Open-Meteo, sondern aus einem kleinen Template-Package (`homeassistant/reterminal_weather.yaml` im Repository), das die stündliche Vorhersage per `weather.get_forecasts` abruft und daraus Balkenwerte, Niederschlagssumme und eine Regenschirm-Empfehlung berechnet.
 
 Dafür wird das Filebrowser-Add-on gebraucht. Wichtig: `/homeassistant/` im Container ist der echte Config-Ordner, nicht `/config/` (das ist Filebrowsers eigenes internes Verzeichnis).
 
 ![Filebrowser, Wurzelverzeichnis](installation-screenshots/07-filebrowser-wurzel.jpg)
 
-Unter `/homeassistant/packages/` eine neue Datei `reterminal_weather.yaml` anlegen und den Inhalt aus dem Repository einfügen:
+Unter `/homeassistant/packages/` eine neue Datei `reterminal_weather.yaml` anlegen und den Inhalt aus `homeassistant/reterminal_weather.yaml` im Repository einfügen. Schneller geht es mit dem Upload-Button des Filebrowsers: damit lässt sich die Datei direkt aus dem lokal heruntergeladenen Repository hochladen, ohne den Inhalt per Hand reinzukopieren.
 
 ![Package-Datei mit Inhalt](installation-screenshots/08-package-datei-inhalt.jpg)
 
