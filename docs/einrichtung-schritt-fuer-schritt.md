@@ -32,13 +32,13 @@ Direkt danach liefert die neue Weather-Entity schon Daten:
 
 ### Package-Datei anlegen
 
-Die vier Sensoren, die das reTerminal am Ende anzeigt, kommen nicht direkt von Open-Meteo, sondern aus einem kleinen Template-Package (`reterminal_weather.yaml` aus dem Repository), das die stündliche Vorhersage per `weather.get_forecasts` abruft und daraus Balkenwerte, Niederschlagssumme und eine Regenschirm-Empfehlung berechnet.
+Die vier Sensoren, die das reTerminal am Ende anzeigt, kommen nicht direkt von Open-Meteo, sondern aus einem kleinen Template-Package (`homeassistant/reterminal_weather.yaml` im Repository), das die stündliche Vorhersage per `weather.get_forecasts` abruft und daraus Balkenwerte, Niederschlagssumme und eine Regenschirm-Empfehlung berechnet.
 
 Dafür wird das Filebrowser-Add-on gebraucht. Wichtig: `/homeassistant/` im Container ist der echte Config-Ordner, nicht `/config/` (das ist Filebrowsers eigenes internes Verzeichnis).
 
 ![Filebrowser, Wurzelverzeichnis](installation-screenshots/07-filebrowser-wurzel.jpg)
 
-Unter `/homeassistant/packages/` eine neue Datei `reterminal_weather.yaml` anlegen und den Inhalt aus dem Repository einfügen:
+Unter `/homeassistant/packages/` eine neue Datei `reterminal_weather.yaml` anlegen und den Inhalt aus `homeassistant/reterminal_weather.yaml` im Repository einfügen. Schneller geht es mit dem Upload-Button des Filebrowsers: damit lässt sich die Datei direkt aus dem lokal heruntergeladenen Repository hochladen, ohne den Inhalt per Hand reinzukopieren.
 
 ![Package-Datei mit Inhalt](installation-screenshots/08-package-datei-inhalt.jpg)
 
@@ -68,23 +68,14 @@ Die Haupt-YAML erwartet mindestens ESPHome 2026.11.2. Vor dem Flash im `substitu
 
 Für den Build werden drei Dinge gebraucht: die 16 PNG-Icons aus `images_optimized/`, die Haupt-YAML `esphome-reterminal-e1002.yaml` und eine `secrets.yaml` (aus der mitgelieferten `secrets.yaml.example`) mit WLAN-Zugangsdaten und einem selbst generierten API-Verschlüsselungsschlüssel (32 Byte, Base64, zum Beispiel per PowerShell: `[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Max 256 }))`).
 
-Der Filebrowser-Upload-Dialog öffnet dafür einen nativen Dateiauswahl-Dialog des Betriebssystems, der sich per Browser-Automatisierung nicht bedienen lässt. Funktioniert hat stattdessen das Terminal-Add-on: dort lassen sich Dateien direkt aus Base64-Text schreiben, ganz ohne Dateidialog.
+Alle drei kommen über den Upload-Button des Filebrowsers auf den Server, kein Terminal nötig:
 
-![Terminal-Add-on in der Seitenleiste](installation-screenshots/11-terminal-addon.jpg)
+![Filebrowser, Wurzelverzeichnis](installation-screenshots/07-filebrowser-wurzel.jpg)
 
-Je Datei reicht ein einzeiliger Befehl:
+1. Nach `/homeassistant/esphome/images_optimized/` navigieren (Ordner anlegen, falls er noch fehlt) und dort alle 16 PNGs aus `images_optimized/` auf einmal hochladen.
+2. Nach `/homeassistant/esphome/` wechseln und `esphome-reterminal-e1002.yaml` sowie die fertig ausgefüllte `secrets.yaml` hochladen.
 
-```bash
-echo '<base64-inhalt>' | base64 -d > /config/esphome/images_optimized/sunny.png
-```
-
-![Icon erfolgreich geschrieben](installation-screenshots/12-icon-geschrieben.jpg)
-
-Nach allen 16 Dateien lohnt sich ein Abgleich der Dateigrößen (oder noch besser: MD5-Prüfsummen), weil beim Schreiben über die Zwischenablage gelegentlich eine Datei beschädigt ankommt:
-
-![Alle 16 Icons vorhanden](installation-screenshots/13-alle-icons-vorhanden.jpg)
-
-Die Haupt-YAML lässt sich alternativ auch direkt über den (versteckten) Datei-Input der Filebrowser-Seite hochladen, wenn man die Ingress-URL ohne den umschließenden Home-Assistant-Rahmen aufruft – darüber findet die Browser-Automatisierung das Eingabefeld, ohne den nativen Dialog auszulösen.
+Nach dem Upload lohnt sich ein kurzer Blick auf die Dateigrößen im Filebrowser, damit beim Hochladen nichts abgeschnitten wurde.
 
 ### ESPHome Builder: Gerät importieren und flashen
 
