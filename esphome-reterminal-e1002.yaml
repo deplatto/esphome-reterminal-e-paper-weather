@@ -918,6 +918,11 @@ time:
     update_interval: never
 
   - platform: homeassistant
+    # Ohne explizite Zeitzone laeuft die interne Uhr (und damit auch die
+    # RTC sowie last_success_epoch) auf UTC -- der "Stand"-Zeitstempel auf
+    # dem Display und der Tag/Nacht-Schwellenwert (night_start/night_end)
+    # wichen dadurch ganzjaehrig von der deutschen Lokalzeit ab.
+    timezone: "Europe/Berlin"
     # Schreibt einen HA-Zeitabgleich in die Hardware-RTC
     on_time_sync:
       then:
@@ -1568,7 +1573,7 @@ display:
       // unten rechts. epoch 0 bedeutet "noch nie erfolgreich", dann wird
       // nichts gezeichnet.
       if (id(last_success_epoch) != 0) {
-        auto stand = ESPTime::from_epoch_utc(id(last_success_epoch));
+        auto stand = ESPTime::from_epoch_local(id(last_success_epoch));
         char stand_buf[32];
         snprintf(stand_buf, sizeof(stand_buf), "Stand: %02d.%02d. %02d:%02d",
                  stand.day_of_month, stand.month, stand.hour, stand.minute);
