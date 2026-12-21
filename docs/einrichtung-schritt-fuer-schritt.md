@@ -62,7 +62,11 @@ Wer die vier `reterminal_*`-Sensoren schon selbst über eigene Templates führt,
 
 ## Teil B: Firmware bauen und aufs Gerät bringen
 
-Die Haupt-YAML erwartet mindestens ESPHome 2026.11.2. Vor dem Flash im `substitutions:`-Block der YAML Ort (`location_name`) und die acht `entity_*`-Einträge auf die eigenen Entity-IDs prüfen, falls sie von denen oben abweichen – alles andere in der Datei bleibt unverändert.
+Die Haupt-YAML erwartet mindestens ESPHome 2026.11.2. Es gibt zusätzlich ein bestätigtes kritisches Sicherheitsupdate auf 2026.11.3 (behebt eine Schwachstelle in der `orjson`-Bibliothek des ESPHome Device Builders, bereits geflashte Geräte selbst sind laut Advisory nicht betroffen) – mindestens diese Version verwenden.
+
+Vor dem Flash im `substitutions:`-Block der YAML Ort (`location_name`, wirkt nur auf die Beschriftung im Display, nicht auf die Wetterdaten selbst) und die acht `entity_*`-Einträge auf die eigenen Entity-IDs prüfen, falls sie von denen oben abweichen. Weicht `entity_weather` ab, reicht die Substitution allein nicht: `weather.open_meteo_advanced_weather` steht zusätzlich an 14 Stellen fest in `homeassistant/reterminal_weather.yaml` und muss dort per Suchen/Ersetzen angepasst werden. Alles andere in der Haupt-YAML bleibt unverändert.
+
+Das Gerät funktioniert nur in einem 2,4-GHz-WLAN (laut Seeed-Wiki ist nur das verbaut).
 
 ### Dateien auf den HA-Server bringen
 
