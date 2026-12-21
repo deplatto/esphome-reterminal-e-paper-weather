@@ -12,8 +12,9 @@ stehen noch aus, siehe Abschnitt "Akkulaufzeit".
 
 - Aktuelle Temperatur, Tages-Min/Max, Niederschlagssumme & -wahrscheinlichkeit
   (12 h-Balkendiagramm) aus Home-Assistant-Sensoren (Open-Meteo-Integration)
-- Wetter-Icon passend zur HA-Wetterbedingung (17 Icons, `images_optimized/`
-  als eingebettete, vorkomprimierte RGB565-Assets)
+- Wetter-Icon passend zur HA-Wetterbedingung, inkl. Tag/Nacht-Unterscheidung
+  bei "teilweise bewölkt" (19 Icons, `images_optimized/` als eingebettete,
+  vorkomprimierte RGB565-Assets)
 - Datum über eine PCF8563-RTC (bleibt im Deep Sleep genau)
 - Lokale Temperatur/Luftfeuchtigkeit zusätzlich per Onboard-SHT4x-Sensor
 - Batteriestand per ADC mit Kalibrierkurve, auf dem Display angezeigt
@@ -74,6 +75,7 @@ Die übrigen 4 `reterminal_*`-Sensoren erzeugt das mitgelieferte Package
 | `sensor.reterminal_niederschlagswahrscheinlichkeit_max_12h` | Package | float, % |
 | `sensor.reterminal_niederschlagswahrscheinlichkeit_balken` | Package | State: CSV mit genau 12 Ganzzahlen 0–100 (z. B. `"0,5,10,..."`), mit Nullen aufgefüllt falls die Vorhersage kürzer ist. Attribut `start_hour`: Ganzzahl 0–23 |
 | `sensor.reterminal_regenschirm_noetig` | Package | State exakt `"ja"` oder `"nein"` (Schwelle: max. Niederschlagswahrscheinlichkeit > 30 % in den nächsten 12 h) |
+| `sun.sun` | HA-Core (immer vorhanden) | State `above_horizon`/`below_horizon`, entscheidet bei "teilweise bewölkt" zwischen Sonne- und Mond-Icon |
 
 Hinweis: Die Startstunde selbst wird nicht als eigener Sensor geführt,
 sondern aus dem Attribut `start_hour` von

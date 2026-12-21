@@ -105,6 +105,7 @@ esphome:
                             int code = id(persisted_condition_code);
                             if (code < 0 || code > 14) code = 14;
                             id(staged_condition) = conditions[code];
+                            id(staged_is_night) = id(persisted_is_night);
                             id(staged_umbrella) = id(persisted_umbrella_ja) ? "ja" : "nein";
                             id(staged_temp_current) = id(persisted_temp_current);
                             id(staged_temp_max) = id(persisted_temp_max);
@@ -279,11 +280,22 @@ globals:
     type: std::array<int, 12>
     restore_value: false
     initial_value: '{0,0,0,0,0,0,0,0,0,0,0,0}'
+  - id: snapshot_is_night
+    # true = sun.sun stand bei Snapshot-Erstellung auf "below_horizon".
+    # Nur fuers Icon von "partlycloudy" relevant (Sonne vs. Mond hinter
+    # der Wolke) -- der HA-Conditionstring selbst kennt keine Nachtvariante.
+    type: bool
+    restore_value: false
+    initial_value: "false"
   # Staged: nächster zu zeichnender Datensatz (von refresh_cycle geschrieben).
   - id: staged_condition
     type: std::string
     restore_value: false
     initial_value: '""'
+  - id: staged_is_night
+    type: bool
+    restore_value: false
+    initial_value: "false"
   - id: staged_umbrella
     type: std::string
     restore_value: false
@@ -375,6 +387,10 @@ globals:
     type: int
     restore_value: true
     initial_value: "-1"
+  - id: persisted_is_night
+    type: bool
+    restore_value: true
+    initial_value: "false"
   - id: persisted_umbrella_ja
     type: bool
     restore_value: true
@@ -561,6 +577,20 @@ image:
   - platform: file
     file: "images_optimized/partlycloudy-rainy.png"
     id: icon_partlycloudy_rainy
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/partlycloudy-night.png"
+    id: icon_partlycloudy_night
+    type: RGB565
+    transparency: chroma_key
+    resize: 150x150
+    dither: NONE
+  - platform: file
+    file: "images_optimized/partlycloudy-rainy-night.png"
+    id: icon_partlycloudy_rainy_night
     type: RGB565
     transparency: chroma_key
     resize: 150x150
@@ -779,6 +809,15 @@ text_sensor:
     on_value:
       then:
         - script.execute: debounce_trigger
+  - platform: homeassistant
+    # Fixe HA-Core-Entity, nicht pro Standort konfigurierbar. Nur fuer die
+    # Tag/Nacht-Icon-Auswahl bei "partlycloudy" (siehe snapshot_is_night).
+    entity_id: sun.sun
+    id: ha_sun
+    internal: true
+    on_value:
+      then:
+        - script.execute: debounce_trigger
 
 binary_sensor:
   # KEY0 (GPIO3)
@@ -977,6 +1016,7 @@ script:
                       id(show_fallback_screen) = id(loop_fallback);
                       if (!id(loop_fallback)) {
                         id(snapshot_condition) = id(staged_condition);
+                        id(snapshot_is_night) = id(staged_is_night);
                         id(snapshot_umbrella) = id(staged_umbrella);
                         id(snapshot_temp_current) = id(staged_temp_current);
                         id(snapshot_temp_max) = id(staged_temp_max);
@@ -1047,6 +1087,7 @@ script:
                             if (id(snapshot_condition) == conditions[i]) { code = i; break; }
                           }
                           id(persisted_condition_code) = code;
+                          id(persisted_is_night) = id(snapshot_is_night);
                           id(persisted_umbrella_ja) = (id(snapshot_umbrella) == "ja");
                           id(persisted_temp_current) = id(snapshot_temp_current);
                           id(persisted_temp_max) = id(snapshot_temp_max);
@@ -1216,6 +1257,7 @@ script:
 
             bool partlycloudy_rainy = (id(ha_condition).state == "partlycloudy") &&
                                        (id(ha_precip_prob).state > 30.0f);
+            bool is_night = (id(ha_sun).state == "below_horizon");
 
             char bars_buf[64];
             int pos = 0;
@@ -1236,10 +1278,11 @@ script:
             int batt10 = ((batt_raw + 5) / 10) * 10;
             if (batt10 < 0) batt10 = 0;
             if (batt10 > 100) batt10 = 100;
-            snprintf(buf, sizeof(buf), "%04d-%02d-%02d|%s|%d|%d|%d|%d|%.1f|%.0f|%s|%d|%s|%d|rev4",
+            snprintf(buf, sizeof(buf), "%04d-%02d-%02d|%s|%d|%d|%d|%d|%d|%.1f|%.0f|%s|%d|%s|%d|rev5",
                       t.year, t.month, t.day_of_month,
                       id(ha_condition).state.c_str(),
                       (int) partlycloudy_rainy,
+                      (int) is_night,
                       temp_current_i,
                       temp_max_i,
                       temp_min_i,
@@ -1266,6 +1309,7 @@ script:
               id(needs_redraw) = true;
               id(target_hash) = hash;
               id(staged_condition) = id(ha_condition).state;
+              id(staged_is_night) = is_night;
               id(staged_umbrella) = id(ha_umbrella_needed).state;
               id(staged_temp_current) = id(ha_temp_current).state;
               id(staged_temp_max) = id(ha_temp_max).state;
@@ -1395,9 +1439,16 @@ display:
       if (cond == "sunny")            { icon = id(icon_sunny);            beschreibung = "Sonnig"; }
       else if (cond == "clear-night") { icon = id(icon_clear_night);      beschreibung = "Klarer Himmel"; }
       else if (cond == "partlycloudy") {
-        if (id(snapshot_precip_prob) > 30.0f) {
+        bool rainy = id(snapshot_precip_prob) > 30.0f;
+        if (rainy && id(snapshot_is_night)) {
+          icon = id(icon_partlycloudy_rainy_night);
+          beschreibung = "Bewölkt mit Schauern";
+        } else if (rainy) {
           icon = id(icon_partlycloudy_rainy);
           beschreibung = "Bewölkt mit Schauern";
+        } else if (id(snapshot_is_night)) {
+          icon = id(icon_partlycloudy_night);
+          beschreibung = "Teilweise bewölkt";
         } else {
           icon = id(icon_partlycloudy);
           beschreibung = "Teilweise bewölkt";
