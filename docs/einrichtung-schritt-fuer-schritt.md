@@ -38,7 +38,7 @@ Dafür wird das Filebrowser-Add-on gebraucht. Wichtig: `/homeassistant/` im Cont
 
 ![Filebrowser, Wurzelverzeichnis](installation-screenshots/07-filebrowser-wurzel.jpg)
 
-Unter `/homeassistant/packages/` eine neue Datei `reterminal_weather.yaml` anlegen und den Inhalt aus `homeassistant/reterminal_weather.yaml` im Repository einfügen. Schneller geht es mit dem Upload-Button des Filebrowsers: damit lässt sich die Datei direkt aus dem lokal heruntergeladenen Repository hochladen, ohne den Inhalt per Hand reinzukopieren.
+Im Repository liegt die Datei unter `homeassistant/reterminal_weather.yaml`. Sie muss auf dem HA-Server unter `/homeassistant/packages/reterminal_weather.yaml` landen (gleicher Dateiname, anderer Ordner). Am schnellsten geht das über den Upload-Button des Filebrowsers: im Ordner `/homeassistant/packages/` die lokale Datei `homeassistant/reterminal_weather.yaml` aus dem heruntergeladenen Repository hochladen. Alternativ lässt sich im Filebrowser auch eine neue, leere Datei `reterminal_weather.yaml` anlegen und ihr Inhalt von Hand aus der Repository-Datei einfügen.
 
 ![Package-Datei mit Inhalt](installation-screenshots/08-package-datei-inhalt.jpg)
 
@@ -66,7 +66,21 @@ Die Haupt-YAML erwartet mindestens ESPHome 2026.11.2. Vor dem Flash im `substitu
 
 ### Dateien auf den HA-Server bringen
 
-Für den Build werden drei Dinge gebraucht: die 16 PNG-Icons aus `images_optimized/`, die Haupt-YAML `esphome-reterminal-e1002.yaml` und eine `secrets.yaml` (aus der mitgelieferten `secrets.yaml.example`) mit WLAN-Zugangsdaten und einem selbst generierten API-Verschlüsselungsschlüssel (32 Byte, Base64, zum Beispiel per PowerShell: `[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Max 256 }))`).
+Für den Build werden drei Dinge gebraucht: die 16 PNG-Icons aus `images_optimized/`, die Haupt-YAML `esphome-reterminal-e1002.yaml` und eine `secrets.yaml` (aus der mitgelieferten `secrets.yaml.example`) mit WLAN-Zugangsdaten und einem selbst generierten API-Verschlüsselungsschlüssel.
+
+Der Schlüssel ist für `api_encryption_key` in der `secrets.yaml` und muss 32 zufällige Byte, Base64-kodiert, sein. Unter Windows per PowerShell:
+
+```powershell
+[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Max 256 }))
+```
+
+Unter Linux/macOS oder im HA-Terminal-Add-on per OpenSSL:
+
+```bash
+openssl rand -base64 32
+```
+
+Den erzeugten Wert notieren: er wird später beim Hinzufügen des Geräts in Home Assistant nochmal gebraucht.
 
 Alle drei kommen über den Upload-Button des Filebrowsers auf den Server, kein Terminal nötig:
 
