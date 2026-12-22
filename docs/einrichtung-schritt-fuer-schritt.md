@@ -112,9 +112,9 @@ Nach dem Upload lohnt sich ein kurzer Blick auf die Dateigrößen im Filebrowser
 
 ![Ordner esphome nach dem Upload](installation-screenshots/11-ordner-nach-upload.jpg)
 
-Der Screenshot stammt von einem älteren Stand mit 17 Icons, die Vorgehensweise ist unverändert:
+Und in `images_optimized/` alle 20 Icons:
 
-![Icon-Ordner (Screenshot mit 17 PNGs, mittlerweile sind es 20)](installation-screenshots/12-icons-ordner.jpg)
+![Icon-Ordner mit allen 20 PNGs](installation-screenshots/12-icons-ordner.jpg)
 
 ### ESPHome Builder: Gerät importieren und flashen
 
