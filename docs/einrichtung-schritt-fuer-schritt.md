@@ -74,7 +74,7 @@ Das Gerät funktioniert nur in einem 2,4-GHz-WLAN (laut Seeed-Wiki ist nur das v
 
 ### Dateien auf den HA-Server bringen
 
-Für den Build werden drei Dinge gebraucht: die 17 PNG-Icons aus `images_optimized/`, die Haupt-YAML `esphome-reterminal-e1002.yaml` und eine `secrets.yaml` (aus der mitgelieferten `secrets.yaml.example`) mit WLAN-Zugangsdaten und einem selbst generierten API-Verschlüsselungsschlüssel.
+Für den Build werden drei Dinge gebraucht: die 20 PNG-Icons aus `images_optimized/`, die Haupt-YAML `esphome-reterminal-e1002.yaml` und eine `secrets.yaml` (aus der mitgelieferten `secrets.yaml.example`) mit WLAN-Zugangsdaten und einem selbst generierten API-Verschlüsselungsschlüssel.
 
 Der Schlüssel ist für `api_encryption_key` in der `secrets.yaml` und muss 32 zufällige Byte, Base64-kodiert, sein. Unter Windows per PowerShell:
 
@@ -105,16 +105,16 @@ Alle drei kommen über den Upload-Button des Filebrowsers auf den Server, kein T
 
 ![Filebrowser, Wurzelverzeichnis](installation-screenshots/07-filebrowser-wurzel.jpg)
 
-1. Nach `/homeassistant/esphome/images_optimized/` navigieren (Ordner anlegen, falls er noch fehlt) und dort alle 17 PNGs aus `images_optimized/` auf einmal hochladen.
+1. Nach `/homeassistant/esphome/images_optimized/` navigieren (Ordner anlegen, falls er noch fehlt) und dort alle 20 PNGs aus `images_optimized/` auf einmal hochladen.
 2. Nach `/homeassistant/esphome/` wechseln und `esphome-reterminal-e1002.yaml` sowie die fertig ausgefüllte `secrets.yaml` hochladen.
 
 Nach dem Upload lohnt sich ein kurzer Blick auf die Dateigrößen im Filebrowser, damit beim Hochladen nichts abgeschnitten wurde. Der Ordner `/homeassistant/esphome/` sollte danach neben `images_optimized/` auch die Haupt-YAML und `secrets.yaml` zeigen:
 
 ![Ordner esphome nach dem Upload](installation-screenshots/11-ordner-nach-upload.jpg)
 
-Und in `images_optimized/` alle 17 Icons:
+Der Screenshot stammt von einem älteren Stand mit 17 Icons, die Vorgehensweise ist unverändert:
 
-![Icon-Ordner mit allen 17 PNGs](installation-screenshots/12-icons-ordner.jpg)
+![Icon-Ordner (Screenshot mit 17 PNGs, mittlerweile sind es 20)](installation-screenshots/12-icons-ordner.jpg)
 
 ### ESPHome Builder: Gerät importieren und flashen
 
@@ -157,5 +157,3 @@ Die RTC-Uhr im Gerät (PCF8563, batteriegepuffert) hatte zu dem Zeitpunkt bereit
 ## Ergebnis
 
 Mit eingerichteter ESPHome-Integration läuft das Gerät im vorgesehenen Rhythmus: etwa 90 Sekunden wach für Datenabruf und Display-Update, danach 15 Minuten Deep Sleep tagsüber beziehungsweise 60 Minuten nachts. Das Dashboard zeigt seither Wetterlage, Temperaturverlauf und Niederschlagswahrscheinlichkeit aus Home Assistant korrekt an.
-
-Drei Tasten am Gerät sind für den Betrieb relevant: KEY0 weckt aus dem Deep Sleep und erzwingt einen Redraw, KEY2 löst im laufenden Betrieb einen manuellen Redraw aus, und KEY1 schaltet einen Wartungsmodus um, der den Deep Sleep sperrt. Für ein künftiges OTA-Update lohnt es sich, vorher KEY1 zu drücken, damit das Gerät während der Übertragung nicht zwischendurch schlafen geht.
