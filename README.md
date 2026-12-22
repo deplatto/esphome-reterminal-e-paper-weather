@@ -156,6 +156,10 @@ homeassistant:
 
 ## Setup
 
+> Wer die Einrichtung lieber Schritt für Schritt mit Screenshots durchgehen
+> möchte, statt nur dieser Kurzfassung zu folgen, findet sie unter
+> [`docs/einrichtung-schritt-fuer-schritt.md`](docs/einrichtung-schritt-fuer-schritt.md).
+
 ### 1. ESPHome installieren
 
 Du brauchst ESPHome in mindestens Version 2026.11.2. Es gibt zusätzlich
